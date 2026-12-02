@@ -1,0 +1,2571 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FinAI — Умный финансовый трекер и ИИ-помощник (₸)</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bgBase: '#0A0A0C',
+            cardBase: '#141418',
+            cardHover: '#1B1B21',
+            emeraldNeon: '#10B981',
+            coralNeon: '#F43F5E',
+            violetNeon: '#8B5CF6',
+            amberNeon: '#F59E0B',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #0A0A0C;
+      color: #F4F4F6;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Тонкий кастомный скроллбар */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0A0A0C;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /* Стеклянная карточка в стиле Revolut / Wise */
+    .glass-card {
+      background: linear-gradient(145deg, rgba(22, 22, 27, 0.92), rgba(16, 16, 20, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(12px);
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Градиентная карта баланса */
+    .balance-hero {
+      background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.18), transparent 45%),
+                  radial-gradient(circle at bottom left, rgba(139, 92, 246, 0.16), transparent 50%),
+                  linear-gradient(145deg, #16161C 0%, #101014 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    /* Анимация появления вкладок */
+    .tab-pane {
+      animation: fadeSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Убираем стрелки у number input */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    /* Анимация пульсации индикатора ИИ */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(139, 92, 246, 0); }
+    }
+    .ai-pulse {
+      animation: pulseGlow 2.4s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24 lg:pb-10 selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Контейнер для Toast-уведомлений -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Верхняя шапка приложения -->
+  <header class="sticky top-0 z-30 bg-[#0A0A0C]/85 backdrop-blur-xl border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Логотип -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-violet-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-base sm:text-lg tracking-tight text-white">FinAI</span>
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">KZT ₸</span>
+          </div>
+          <p class="text-[11px] text-zinc-400 hidden sm:block">Умный бюджет & ИИ-советник</p>
+        </div>
+      </div>
+
+      <!-- Десктопная навигация по 4 вкладкам -->
+      <nav class="hidden lg:flex items-center gap-1.5 bg-[#141418] p-1.5 rounded-2xl border border-white/10" id="desktop-nav">
+        <button data-tab="budget" class="nav-btn active px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <span>💳</span> Бюджет и операции
+        </button>
+        <button data-tab="goals" class="nav-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <span>🎯</span> Цели (Копилка)
+        </button>
+        <button data-tab="analytics" class="nav-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <span>📊</span> Аналитика и отчёты
+        </button>
+        <button data-tab="ai" class="nav-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <span>✨</span> ИИ-Помощник
+        </button>
+      </nav>
+
+      <!-- Быстрые действия в шапке -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button onclick="loadDemoData()" title="Загрузить демо-данные за 90 дней" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-zinc-200 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          <span class="hidden md:inline">Тест-данные</span>
+          <span class="md:hidden">Демо</span>
+        </button>
+
+        <button onclick="openAiSettingsModal()" title="Настройки ИИ API" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/25 text-xs font-medium text-violet-300 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-violet-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          <span class="hidden sm:inline">ИИ API</span>
+        </button>
+
+        <button onclick="openClearConfirmModal()" title="Очистить все данные" class="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-rose-400 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Основной контент -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
+
+    <!-- ========================================================= -->
+    <!-- ВКЛАДКА 1: БЮДЖЕТ И ОПЕРАЦИИ                              -->
+    <!-- ========================================================= -->
+    <section id="tab-budget" class="tab-pane space-y-6">
+      
+      <!-- Карточка общего свободного баланса -->
+      <div class="balance-hero rounded-3xl p-5 sm:p-7 relative overflow-hidden">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div>
+            <div class="flex items-center gap-2 text-zinc-400 text-xs sm:text-sm font-medium mb-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Свободный остаток бюджета</span>
+            </div>
+            <div id="hero-free-balance" class="font-mono text-3xl sm:text-5xl font-bold tracking-tight text-white">
+              0 ₸
+            </div>
+            <p class="text-xs text-zinc-400 mt-2">
+              Формула: Доходы − Траты − Переводы в цели + Возвраты из целей
+            </p>
+          </div>
+
+          <!-- Мини-метрики -->
+          <div class="grid grid-cols-3 gap-2.5 sm:gap-4 w-full md:w-auto">
+            <div class="bg-black/35 border border-white/10 rounded-2xl p-3 sm:p-4">
+              <div class="text-[11px] text-zinc-400 mb-1">Всего доходов</div>
+              <div id="hero-total-income" class="font-mono text-sm sm:text-lg font-bold text-emerald-400 truncate">0 ₸</div>
+            </div>
+            <div class="bg-black/35 border border-white/10 rounded-2xl p-3 sm:p-4">
+              <div class="text-[11px] text-zinc-400 mb-1">Всего трат</div>
+              <div id="hero-total-expense" class="font-mono text-sm sm:text-lg font-bold text-rose-400 truncate">0 ₸</div>
+            </div>
+            <div class="bg-black/35 border border-white/10 rounded-2xl p-3 sm:p-4 cursor-pointer hover:border-amber-500/40 transition" onclick="switchTab('goals')">
+              <div class="text-[11px] text-zinc-400 mb-1 flex items-center gap-1">
+                <span>В копилках</span>
+                <span class="text-amber-400">↗</span>
+              </div>
+              <div id="hero-total-goals" class="font-mono text-sm sm:text-lg font-bold text-amber-400 truncate">0 ₸</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Блоки добавления дохода и траты (2 колонки на десктопе) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Блок 1: Добавление дохода (5 колонок) -->
+        <div class="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold">
+                  +
+                </div>
+                <h2 class="font-semibold text-base sm:text-lg text-white">Добавить доход</h2>
+              </div>
+              <span class="text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">Плюс к балансу</span>
+            </div>
+
+            <form id="income-form" class="space-y-3.5">
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Сумма (₸)</label>
+                <div class="relative">
+                  <input type="number" id="income-amount" min="1" step="any" required placeholder="Например: 250000"
+                    class="w-full bg-[#0A0A0C] border border-white/10 focus:border-emerald-500 rounded-2xl px-4 py-3 text-white font-mono text-base outline-none transition" />
+                  <span class="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 font-mono font-bold">₸</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Источник дохода</label>
+                  <select id="income-source-select" onchange="handleIncomeSourceChange(this.value)"
+                    class="w-full bg-[#0A0A0C] border border-white/10 focus:border-emerald-500 rounded-2xl px-3.5 py-3 text-sm text-white outline-none transition">
+                    <option value="Зарплата">💼 Зарплата</option>
+                    <option value="Подработка">⚡ Подработка</option>
+                    <option value="Продажа">🏷️ Продажа вещей</option>
+                    <option value="Подарок">🎁 Подарок</option>
+                    <option value="Кэшбэк">💳 Кэшбэк / Бонусы</option>
+                    <option value="custom">✏️ Свой вариант...</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Дата</label>
+                  <input type="date" id="income-date" required
+                    class="w-full bg-[#0A0A0C] border border-white/10 focus:border-emerald-500 rounded-2xl px-3.5 py-3 text-sm text-white outline-none transition" />
+                </div>
+              </div>
+
+              <div id="income-custom-source-wrap" class="hidden">
+                <input type="text" id="income-custom-source" placeholder="Введите свой источник дохода"
+                  class="w-full bg-[#0A0A0C] border border-white/10 focus:border-emerald-500 rounded-2xl px-4 py-2.5 text-sm text-white outline-none transition" />
+              </div>
+
+              <button type="submit"
+                class="w-full mt-2 py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-zinc-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2">
+                <span>+ Добавить доход</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Блок 2: Добавление траты с ИИ-автооценкой (7 колонок) -->
+        <div class="lg:col-span-7 glass-card rounded-3xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 font-bold">
+                −
+              </div>
+              <h2 class="font-semibold text-base sm:text-lg text-white">Добавить трату</h2>
+            </div>
+            <button type="button" onclick="triggerAutoEvaluateExpense()"
+              class="text-xs font-medium px-3 py-1.5 rounded-full bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 transition flex items-center gap-1.5">
+              <span>✨ Авто-оценка ИИ</span>
+            </button>
+          </div>
+
+          <form id="expense-form" class="space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div class="sm:col-span-5">
+                <label class="block text-xs text-zinc-400 mb-1">Сумма траты (₸)</label>
+                <div class="relative">
+                  <input type="number" id="expense-amount" min="1" step="any" required placeholder="4500"
+                    class="w-full bg-[#0A0A0C] border border-white/10 focus:border-rose-500 rounded-2xl px-4 py-3 text-white font-mono text-base outline-none transition" />
+                  <span class="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 font-mono font-bold">₸</span>
+                </div>
+              </div>
+
+              <div class="sm:col-span-7">
+                <label class="block text-xs text-zinc-400 mb-1">Название покупки</label>
+                <input type="text" id="expense-title" required placeholder="Например: Продукты Magnum или Кофе с собой"
+                  class="w-full bg-[#0A0A0C] border border-white/10 focus:border-rose-500 rounded-2xl px-4 py-3 text-sm text-white outline-none transition" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Категория</label>
+                <select id="expense-category"
+                  class="w-full bg-[#0A0A0C] border border-white/10 focus:border-rose-500 rounded-2xl px-3.5 py-3 text-sm text-white outline-none transition">
+                  <option value="Еда">🍔 Еда</option>
+                  <option value="Транспорт">🚕 Транспорт</option>
+                  <option value="Вещи">👕 Вещи</option>
+                  <option value="Аксессуары">⌚ Аксессуары</option>
+                  <option value="Развлечения">🎬 Развлечения</option>
+                  <option value="Здоровье">💊 Здоровье</option>
+                  <option value="Связь/Подписки">📱 Связь/Подписки</option>
+                  <option value="Другое">📦 Другое</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Дата покупки</label>
+                <input type="date" id="expense-date" required
+                  class="w-full bg-[#0A0A0C] border border-white/10 focus:border-rose-500 rounded-2xl px-3.5 py-3 text-sm text-white outline-none transition" />
+              </div>
+            </div>
+
+            <!-- Переключатель типа траты -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs text-zinc-400">Оценка оправданности покупки</label>
+                <label class="inline-flex items-center gap-1.5 text-xs text-violet-300 cursor-pointer select-none">
+                  <input type="checkbox" id="auto-ai-checkbox" checked class="accent-violet-500 rounded" />
+                  <span>Авто-определять при вводе</span>
+                </label>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="btn-type-useful" onclick="setExpenseQuality('useful')"
+                  class="py-2.5 px-3 rounded-2xl border text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-emerald-500/15 border-emerald-500 text-emerald-300">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                  <span>Нужная / полезная</span>
+                </button>
+                <button type="button" id="btn-type-impulsive" onclick="setExpenseQuality('impulsive')"
+                  class="py-2.5 px-3 rounded-2xl border text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-[#0A0A0C] border-white/10 text-zinc-400 hover:text-zinc-200">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  <span>Лишняя / импульсивная</span>
+                </button>
+              </div>
+
+              <!-- Пояснение от ИИ при авто-оценке -->
+              <div id="ai-expense-hint" class="hidden mt-2.5 px-3.5 py-2 rounded-xl bg-violet-500/10 border border-violet-500/20 text-xs text-violet-200 flex items-start gap-2">
+                <span class="shrink-0 mt-0.5">🤖</span>
+                <span id="ai-expense-hint-text"></span>
+              </div>
+            </div>
+
+            <button type="submit"
+              class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 active:scale-[0.99] text-white font-bold text-sm transition shadow-lg shadow-rose-500/20">
+              Записать трату
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Лента операций -->
+      <div class="glass-card rounded-3xl p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 class="font-semibold text-base sm:text-lg text-white">Лента операций</h2>
+            <p class="text-xs text-zinc-400">Все доходы, траты и переводы в цели с быстрым редактированием</p>
+          </div>
+
+          <!-- Поиск и фильтры -->
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="tx-search" oninput="renderTransactions()" placeholder="Поиск по названию..."
+              class="bg-[#0A0A0C] border border-white/10 focus:border-white/30 rounded-xl px-3 py-2 text-xs text-white outline-none w-full sm:w-48" />
+            
+            <select id="tx-filter" onchange="renderTransactions()"
+              class="bg-[#0A0A0C] border border-white/10 rounded-xl px-3 py-2 text-xs text-zinc-200 outline-none">
+              <option value="all">Все операции</option>
+              <option value="income">🟢 Только доходы</option>
+              <option value="useful">🌿 Полезные траты</option>
+              <option value="impulsive">🔴 Лишние / импульсивные</option>
+              <option value="goal">🎯 Переводы в цели</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="transactions-list" class="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
+          <!-- Рендерится через JS -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ВКЛАДКА 2: ЦЕЛИ (КОПИЛКА)                                 -->
+    <!-- ========================================================= -->
+    <section id="tab-goals" class="tab-pane hidden space-y-6">
+      
+      <!-- Шапка раздела Целей -->
+      <div class="rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-violet-950/50 via-[#141418] to-amber-950/30 border border-violet-500/20">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-medium mb-2">
+              <span>🔒 Изолированный сейф накоплений</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-bold text-white">Накоплено в целях</h1>
+            <div id="goals-total-saved" class="font-mono text-3xl sm:text-4xl font-bold text-amber-400 mt-1">
+              0 ₸
+            </div>
+            <p class="text-xs sm:text-sm text-zinc-400 mt-2 max-w-xl">
+              Деньги в копилках защищены от ежедневных трат. При пополнении цели сумма автоматически списывается из свободного бюджета (<span id="goals-free-budget-ref" class="text-emerald-400 font-mono font-semibold">0 ₸</span>).
+            </p>
+          </div>
+
+          <div class="bg-black/40 border border-white/10 rounded-2xl p-4 sm:min-w-[230px]">
+            <div class="text-xs text-zinc-400 mb-1">Общая цель всех копилок</div>
+            <div id="goals-total-target" class="font-mono text-lg font-bold text-white">0 ₸</div>
+            <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden mt-2.5">
+              <div id="goals-overall-bar" class="h-full bg-gradient-to-r from-violet-500 to-amber-400 transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div id="goals-overall-percent" class="text-[11px] text-amber-300 mt-1.5 font-mono">0% выполнено</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Форма создания новой цели -->
+      <div class="glass-card rounded-3xl p-5 sm:p-6">
+        <h2 class="font-semibold text-base sm:text-lg text-white mb-4 flex items-center gap-2">
+          <span>🎯</span> Создать новую финансовую цель
+        </h2>
+        <form id="goal-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-5">
+            <label class="block text-xs text-zinc-400 mb-1">Название цели</label>
+            <input type="text" id="goal-title" required placeholder="Например: Билеты на концерт"
+              class="w-full bg-[#0A0A0C] border border-white/10 focus:border-violet-500 rounded-2xl px-4 py-3 text-sm text-white outline-none transition" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs text-zinc-400 mb-1">Нужная сумма (₸)</label>
+            <input type="number" id="goal-target" min="100" step="any" required placeholder="132000"
+              class="w-full bg-[#0A0A0C] border border-white/10 focus:border-violet-500 rounded-2xl px-4 py-3 text-sm font-mono text-white outline-none transition" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs text-zinc-400 mb-1">Срок (опционально)</label>
+            <input type="date" id="goal-deadline"
+              class="w-full bg-[#0A0A0C] border border-white/10 focus:border-violet-500 rounded-2xl px-3 py-3 text-sm text-white outline-none transition" />
+          </div>
+          <div class="sm:col-span-2 flex items-end">
+            <button type="submit"
+              class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-violet-600 to-amber-500 hover:opacity-95 text-white font-bold text-sm transition shadow-lg shadow-violet-500/20">
+              + Создать
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Сетка карточек целей -->
+      <div id="goals-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Рендерится через JS -->
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ВКЛАДКА 3: АНАЛИТИКА И ОТЧЁТЫ                             -->
+    <!-- ========================================================= -->
+    <section id="tab-analytics" class="tab-pane hidden space-y-6">
+      
+      <!-- Переключатель периода -->
+      <div class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-white">Финансовая аналитика</h1>
+          <p class="text-xs text-zinc-400">Детальный разбор доходов, трат и импульсивных покупок</p>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5 bg-[#0A0A0C] p-1.5 rounded-2xl border border-white/10" id="period-selector">
+          <button data-days="3" class="period-btn px-3 py-2 rounded-xl text-xs font-semibold transition">3 дня</button>
+          <button data-days="7" class="period-btn active px-3 py-2 rounded-xl text-xs font-semibold transition">Неделя</button>
+          <button data-days="30" class="period-btn px-3 py-2 rounded-xl text-xs font-semibold transition">Месяц</button>
+          <button data-days="90" class="period-btn px-3 py-2 rounded-xl text-xs font-semibold transition">3 месяца</button>
+        </div>
+      </div>
+
+      <!-- KPI-карточки за период -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="text-xs text-zinc-400 mb-1">Доходы за период</div>
+          <div id="stat-income" class="font-mono text-xl sm:text-2xl font-bold text-emerald-400">0 ₸</div>
+          <div id="stat-income-count" class="text-[11px] text-zinc-500 mt-1">0 поступлений</div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="text-xs text-zinc-400 mb-1">Расходы за период</div>
+          <div id="stat-expense" class="font-mono text-xl sm:text-2xl font-bold text-rose-400">0 ₸</div>
+          <div id="stat-expense-count" class="text-[11px] text-zinc-500 mt-1">0 покупок</div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="text-xs text-zinc-400 mb-1">Чистый денежный поток</div>
+          <div id="stat-net" class="font-mono text-xl sm:text-2xl font-bold text-white">0 ₸</div>
+          <div id="stat-net-label" class="text-[11px] text-zinc-500 mt-1">Разница доходов и трат</div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="text-xs text-zinc-400 mb-1">Индекс дисциплины</div>
+          <div id="stat-discipline" class="font-mono text-xl sm:text-2xl font-bold text-violet-400">100%</div>
+          <div class="text-[11px] text-zinc-500 mt-1">Доля полезных трат</div>
+        </div>
+      </div>
+
+      <!-- Соотношение полезных и лишних покупок -->
+      <div class="glass-card rounded-3xl p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <h2 class="font-semibold text-base text-white">Качество трат: Нужные vs Лишние / импульсивные</h2>
+          <span id="quality-badge" class="text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300 w-fit">Анализ структуры</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mb-3">
+          <div class="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between text-xs text-emerald-300 mb-1">
+              <span>🟢 Нужные / полезные</span>
+              <span id="useful-percent" class="font-mono font-bold">0%</span>
+            </div>
+            <div id="useful-sum" class="font-mono text-base sm:text-xl font-bold text-emerald-400">0 ₸</div>
+          </div>
+
+          <div class="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between text-xs text-rose-300 mb-1">
+              <span>🔴 Лишние / импульсивные</span>
+              <span id="impulsive-percent" class="font-mono font-bold">0%</span>
+            </div>
+            <div id="impulsive-sum" class="font-mono text-base sm:text-xl font-bold text-rose-400">0 ₸</div>
+          </div>
+        </div>
+
+        <!-- Двухцветная шкала -->
+        <div class="w-full h-3.5 bg-white/5 rounded-full overflow-hidden flex p-0.5 border border-white/10">
+          <div id="bar-useful" class="h-full bg-emerald-500 rounded-l-full transition-all duration-500" style="width: 50%"></div>
+          <div id="bar-impulsive" class="h-full bg-rose-500 rounded-r-full transition-all duration-500" style="width: 50%"></div>
+        </div>
+      </div>
+
+      <!-- Диаграмма категорий + Авто-отчёт на русском языке -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Круговая диаграмма расходов по категориям (6 колонок) -->
+        <div class="lg:col-span-6 glass-card rounded-3xl p-5 sm:p-6 flex flex-col">
+          <h2 class="font-semibold text-base text-white mb-4">Расходы по категориям</h2>
+          <div class="relative h-64 sm:h-72 w-full flex items-center justify-center">
+            <canvas id="categoriesChart"></canvas>
+            <div id="chart-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-4">
+              <span class="text-3xl mb-2">📉</span>
+              <p class="text-sm text-zinc-400">За выбранный период трат пока нет</p>
+            </div>
+          </div>
+          <!-- Кастомная легенда -->
+          <div id="categories-legend" class="mt-4 grid grid-cols-2 gap-2 text-xs"></div>
+        </div>
+
+        <!-- Текстовый авто-отчёт (6 колонок) -->
+        <div class="lg:col-span-6 glass-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between border-violet-500/20">
+          <div>
+            <div class="flex items-center gap-2.5 mb-4">
+              <div class="w-8 h-8 rounded-xl bg-violet-500/20 border border-violet-500/30 flex items-center justify-center text-violet-300">
+                📑
+              </div>
+              <div>
+                <h2 class="font-semibold text-base text-white">Авто-отчёт финансового аналитика</h2>
+                <p id="report-period-subtitle" class="text-[11px] text-zinc-400">Сводка за последние 7 дней</p>
+              </div>
+            </div>
+
+            <div id="auto-report-content" class="space-y-3 text-sm text-zinc-200 leading-relaxed">
+              <!-- Генерируется автоматически -->
+            </div>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
+            <span>Обновляется мгновенно при изменении операций</span>
+            <button onclick="switchTab('ai')" class="text-violet-400 hover:text-violet-300 font-medium">
+              Обсудить с ИИ →
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ВКЛАДКА 4: ИИ-ПОМОЩНИК И СОВЕТНИК ПО ПОКУПКАМ             -->
+    <!-- ========================================================= -->
+    <section id="tab-ai" class="tab-pane hidden space-y-6">
+      
+      <!-- Статус ИИ-движка -->
+      <div class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-violet-500/25">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-violet-600/25 border border-violet-500/40 flex items-center justify-center text-lg ai-pulse">
+            🧠
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-bold text-base sm:text-lg text-white">ИИ-Финансовый советник</h1>
+              <span id="ai-mode-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                Локальный аналитик активен
+              </span>
+            </div>
+            <p class="text-xs text-zinc-400">Анализирует ваш реальный баланс, цели и историю покупок в реальном времени</p>
+          </div>
+        </div>
+        <button onclick="openAiSettingsModal()" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-zinc-200 transition self-start sm:self-auto">
+          ⚙️ Подключить внешний API
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 1. Чекер «Стоит ли покупать?» (5 колонок) -->
+        <div class="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-lg">🛍️</span>
+              <h2 class="font-bold text-base sm:text-lg text-white">Чекер «Стоит ли покупать?»</h2>
+            </div>
+            <p class="text-xs text-zinc-400 mb-4">
+              Введите желаемую покупку — ИИ проверит, не ударит ли она по вашим целям и бюджету.
+            </p>
+
+            <form id="purchase-checker-form" class="space-y-3.5">
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Что хотите купить?</label>
+                <input type="text" id="check-item-name" required placeholder="Например: Кроссовки Nike или Новые наушники"
+                  class="w-full bg-[#0A0A0C] border border-white/10 focus:border-violet-500 rounded-2xl px-4 py-3 text-sm text-white outline-none transition" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Цена (₸)</label>
+                  <input type="number" id="check-item-price" min="1" step="any" required placeholder="45000"
+                    class="w-full bg-[#0A0A0C] border border-white/10 focus:border-violet-500 rounded-2xl px-4 py-3 text-sm font-mono text-white outline-none transition" />
+                </div>
+
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Категория</label>
+                  <select id="check-item-category"
+                    class="w-full bg-[#0A0A0C] border border-white/10 focus:border-violet-500 rounded-2xl px-3 py-3 text-sm text-white outline-none transition">
+                    <option value="Вещи">👕 Вещи</option>
+                    <option value="Аксессуары">⌚ Аксессуары</option>
+                    <option value="Развлечения">🎬 Развлечения</option>
+                    <option value="Еда">🍔 Еда</option>
+                    <option value="Транспорт">🚕 Транспорт</option>
+                    <option value="Здоровье">💊 Здоровье</option>
+                    <option value="Связь/Подписки">📱 Связь/Подписки</option>
+                    <option value="Другое">📦 Другое</option>
+                  </select>
+                </div>
+              </div>
+
+              <button type="submit" id="check-submit-btn"
+                class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-sm transition shadow-lg shadow-violet-600/25">
+                🔍 Проверить покупку с ИИ
+              </button>
+            </form>
+
+            <!-- Результат вердикта -->
+            <div id="checker-result-box" class="hidden mt-5 rounded-2xl p-4 border transition-all">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span id="checker-verdict-badge" class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full"></span>
+                <span id="checker-impact-percent" class="font-mono text-xs font-semibold"></span>
+              </div>
+              <h3 id="checker-verdict-title" class="font-bold text-base text-white mb-1.5"></h3>
+              <p id="checker-verdict-explanation" class="text-xs sm:text-sm text-zinc-200 leading-relaxed mb-3"></p>
+              <div id="checker-verdict-advice" class="text-xs p-3 rounded-xl bg-black/35 border border-white/10 text-zinc-300"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Интерактивный чат с ИИ-помощником (7 колонок) -->
+        <div class="lg:col-span-7 glass-card rounded-3xl p-5 sm:p-6 flex flex-col h-[560px]">
+          <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">💬</span>
+              <h2 class="font-bold text-base text-white">Чат с финансовым помощником</h2>
+            </div>
+            <button onclick="clearChatHistory()" class="text-xs text-zinc-400 hover:text-zinc-200 transition">
+              Очистить чат
+            </button>
+          </div>
+
+          <!-- Окно сообщений -->
+          <div id="ai-chat-messages" class="flex-1 overflow-y-auto space-y-3 pr-1 mb-3">
+            <!-- Сообщения рендерятся через JS -->
+          </div>
+
+          <!-- Быстрые вопросы-подсказки -->
+          <div class="flex gap-1.5 overflow-x-auto pb-2.5 mb-2 no-scrollbar">
+            <button type="button" onclick="sendQuickPrompt('На чём мне сэкономить на этой неделе?')"
+              class="shrink-0 text-[11px] px-3 py-1.5 rounded-full bg-white/5 hover:bg-violet-500/20 border border-white/10 hover:border-violet-500/30 text-zinc-300 transition">
+              💡 На чём сэкономить?
+            </button>
+            <button type="button" onclick="sendQuickPrompt('Сколько мне нужно откладывать в день, чтобы закрыть цель?')"
+              class="shrink-0 text-[11px] px-3 py-1.5 rounded-full bg-white/5 hover:bg-violet-500/20 border border-white/10 hover:border-violet-500/30 text-zinc-300 transition">
+              🎯 Сколько откладывать в день?
+            </button>
+            <button type="button" onclick="sendQuickPrompt('Оцени мои траты за 3 дня')"
+              class="shrink-0 text-[11px] px-3 py-1.5 rounded-full bg-white/5 hover:bg-violet-500/20 border border-white/10 hover:border-violet-500/30 text-zinc-300 transition">
+              ⚡ Оцени траты за 3 дня
+            </button>
+            <button type="button" onclick="sendQuickPrompt('Какой у меня уровень импульсивных покупок?')"
+              class="shrink-0 text-[11px] px-3 py-1.5 rounded-full bg-white/5 hover:bg-violet-500/20 border border-white/10 hover:border-violet-500/30 text-zinc-300 transition">
+              🔥 Импульсивные покупки
+            </button>
+          </div>
+
+          <!-- Поле ввода сообщения -->
+          <form id="ai-chat-form" class="flex items-center gap-2">
+            <input type="text" id="ai-chat-input" required placeholder="Спросите о бюджете, целях или тратах..."
+              class="flex-1 bg-[#0A0A0C] border border-white/10 focus:border-violet-500 rounded-2xl px-4 py-3 text-sm text-white outline-none transition" />
+            <button type="submit" id="ai-chat-send-btn"
+              class="px-4 py-3 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition shrink-0">
+              Отправить
+            </button>
+          </form>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Нижняя панель навигации для мобильных устройств (Mobile-First) -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0E0E12]/95 backdrop-blur-xl border-t border-white/10 px-2 py-2" id="mobile-nav">
+    <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+      <button data-tab="budget" class="mob-nav-btn active flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition">
+        <span class="text-base mb-0.5">💳</span>
+        <span>Бюджет</span>
+      </button>
+      <button data-tab="goals" class="mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition">
+        <span class="text-base mb-0.5">🎯</span>
+        <span>Цели</span>
+      </button>
+      <button data-tab="analytics" class="mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition">
+        <span class="text-base mb-0.5">📊</span>
+        <span>Отчёты</span>
+      </button>
+      <button data-tab="ai" class="mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition">
+        <span class="text-base mb-0.5">✨</span>
+        <span>ИИ-Советник</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- МОДАЛЬНЫЕ ОКНА                                            -->
+  <!-- ========================================================= -->
+
+  <!-- 1. Модальное окно пополнения / возврата средств цели -->
+  <div id="goal-transfer-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-md w-full p-6 border border-white/15">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="transfer-modal-title" class="font-bold text-lg text-white">Пополнить цель</h3>
+        <button onclick="closeModal('goal-transfer-modal')" class="text-zinc-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <p id="transfer-modal-desc" class="text-xs text-zinc-400 mb-4"></p>
+      <form id="goal-transfer-form" class="space-y-4">
+        <input type="hidden" id="transfer-goal-id" />
+        <input type="hidden" id="transfer-mode" />
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Сумма перевода (₸)</label>
+          <input type="number" id="transfer-amount" min="1" step="any" required placeholder="15000"
+            class="w-full bg-[#0A0A0C] border border-white/15 focus:border-amber-400 rounded-2xl px-4 py-3 text-white font-mono text-lg outline-none" />
+          <div class="flex gap-2 mt-2">
+            <button type="button" onclick="setQuickTransferAmount(5000)" class="text-xs px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 font-mono">+5 000 ₸</button>
+            <button type="button" onclick="setQuickTransferAmount(15000)" class="text-xs px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 font-mono">+15 000 ₸</button>
+            <button type="button" onclick="setQuickTransferAmount(50000)" class="text-xs px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 font-mono">+50 000 ₸</button>
+          </div>
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" onclick="closeModal('goal-transfer-modal')" class="flex-1 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-sm font-medium text-zinc-300">Отмена</button>
+          <button type="submit" id="transfer-submit-btn" class="flex-1 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-sm">Подтвердить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Модальное окно редактирования операции -->
+  <div id="edit-tx-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-md w-full p-6 border border-white/15">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-lg text-white">Редактировать операцию</h3>
+        <button onclick="closeModal('edit-tx-modal')" class="text-zinc-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="edit-tx-form" class="space-y-3.5">
+        <input type="hidden" id="edit-tx-id" />
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Название / источник</label>
+          <input type="text" id="edit-tx-title" required
+            class="w-full bg-[#0A0A0C] border border-white/15 rounded-2xl px-4 py-2.5 text-sm text-white outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">Сумма (₸)</label>
+            <input type="number" id="edit-tx-amount" min="1" step="any" required
+              class="w-full bg-[#0A0A0C] border border-white/15 rounded-2xl px-4 py-2.5 text-sm font-mono text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">Дата</label>
+            <input type="date" id="edit-tx-date" required
+              class="w-full bg-[#0A0A0C] border border-white/15 rounded-2xl px-3 py-2.5 text-sm text-white outline-none" />
+          </div>
+        </div>
+        <div id="edit-tx-expense-fields" class="space-y-3">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">Категория</label>
+            <select id="edit-tx-category"
+              class="w-full bg-[#0A0A0C] border border-white/15 rounded-2xl px-3.5 py-2.5 text-sm text-white outline-none">
+              <option value="Еда">🍔 Еда</option>
+              <option value="Транспорт">🚕 Транспорт</option>
+              <option value="Вещи">👕 Вещи</option>
+              <option value="Аксессуары">⌚ Аксессуары</option>
+              <option value="Развлечения">🎬 Развлечения</option>
+              <option value="Здоровье">💊 Здоровье</option>
+              <option value="Связь/Подписки">📱 Связь/Подписки</option>
+              <option value="Другое">📦 Другое</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">Тип траты</label>
+            <select id="edit-tx-quality"
+              class="w-full bg-[#0A0A0C] border border-white/15 rounded-2xl px-3.5 py-2.5 text-sm text-white outline-none">
+              <option value="useful">🟢 Нужная / полезная</option>
+              <option value="impulsive">🔴 Лишняя / импульсивная</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" onclick="closeModal('edit-tx-modal')" class="flex-1 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-sm font-medium text-zinc-300">Отмена</button>
+          <button type="submit" class="flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Модальное окно настроек внешнего ИИ API -->
+  <div id="ai-settings-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-lg w-full p-6 border border-violet-500/25">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-lg text-white flex items-center gap-2">
+          <span>⚙️</span> Настройки ИИ-движка
+        </h3>
+        <button onclick="closeModal('ai-settings-modal')" class="text-zinc-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-zinc-400 mb-4 leading-relaxed">
+        По умолчанию работает встроенный умный локальный ИИ-анализатор (без ключей и интернета). При желании вы можете указать свой OpenAI-совместимый API-ключ (OpenAI, OpenRouter, Groq, DeepSeek или Gemini через OpenAI-endpoint).
+      </p>
+      <form id="ai-settings-form" class="space-y-3.5">
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">API Ключ (оставьте пустым для локального режима)</label>
+          <input type="password" id="ai-api-key" placeholder="sk-..."
+            class="w-full bg-[#0A0A0C] border border-white/15 rounded-2xl px-4 py-2.5 text-sm font-mono text-white outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Endpoint URL (OpenAI Chat Completions формат)</label>
+          <input type="text" id="ai-api-url" placeholder="https://api.openai.com/v1/chat/completions"
+            class="w-full bg-[#0A0A0C] border border-white/15 rounded-2xl px-4 py-2.5 text-xs font-mono text-white outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Модель</label>
+          <input type="text" id="ai-api-model" placeholder="gpt-4o-mini"
+            class="w-full bg-[#0A0A0C] border border-white/15 rounded-2xl px-4 py-2.5 text-sm font-mono text-white outline-none" />
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" onclick="resetAiSettings()" class="px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-300">Сбросить</button>
+          <button type="submit" class="flex-1 py-3 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm">Сохранить настройки</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Модальное окно подтверждения очистки всех данных -->
+  <div id="clear-confirm-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-sm w-full p-6 border border-rose-500/30 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-2xl mx-auto mb-3">
+        ⚠️
+      </div>
+      <h3 class="font-bold text-lg text-white mb-2">Очистить все данные?</h3>
+      <p class="text-xs text-zinc-400 mb-5 leading-relaxed">
+        Будут удалены все доходы, траты, цели и история чата из localStorage. Это действие нельзя отменить.
+      </p>
+      <div class="flex gap-2.5">
+        <button onclick="closeModal('clear-confirm-modal')" class="flex-1 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-sm font-medium text-zinc-300">Отмена</button>
+        <button onclick="confirmClearAllData()" class="flex-1 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">Очистить всё</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT ЛОГИКА ПРИЛОЖЕНИЯ                              -->
+  <!-- ========================================================= -->
+  <script>
+    // =========================================================================
+    // 1. КОНСТАНТЫ И СОСТОЯНИЕ ПРИЛОЖЕНИЯ (LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'finai_kzt_tracker_v1';
+
+    const CATEGORIES = {
+      'Еда': { icon: '🍔', color: '#10B981' },
+      'Транспорт': { icon: '🚕', color: '#3B82F6' },
+      'Вещи': { icon: '👕', color: '#F43F5E' },
+      'Аксессуары': { icon: '⌚', color: '#EC4899' },
+      'Развлечения': { icon: '🎬', color: '#8B5CF6' },
+      'Здоровье': { icon: '💊', color: '#14B8A6' },
+      'Связь/Подписки': { icon: '📱', color: '#F59E0B' },
+      'Другое': { icon: '📦', color: '#64748B' }
+    };
+
+    let state = {
+      transactions: [],
+      goals: [],
+      aiSettings: {
+        apiKey: '',
+        apiUrl: 'https://api.openai.com/v1/chat/completions',
+        model: 'gpt-4o-mini'
+      },
+      chatHistory: []
+    };
+
+    let currentTab = 'budget';
+    let currentExpenseQuality = 'useful';
+    let currentAnalyticsDays = 7;
+    let categoriesChartInstance = null;
+
+    // Утилита форматирования денег в тенге (например: 132 000 ₸)
+    function formatKZT(amount) {
+      const num = Math.round(Number(amount) || 0);
+      return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₸';
+    }
+
+    // Получить сегодняшнюю дату в формате YYYY-MM-DD (локальное время)
+    function getTodayISO() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - offset).toISOString().split('T')[0];
+    }
+
+    // Получить дату N дней назад в формате YYYY-MM-DD
+    function getDaysAgoISO(daysAgo) {
+      const now = new Date();
+      now.setDate(now.getDate() - daysAgo);
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - offset).toISOString().split('T')[0];
+    }
+
+    // Красивое форматирование даты для списка
+    function formatDateRu(isoDate) {
+      if (!isoDate) return '';
+      const today = getTodayISO();
+      const yesterday = getDaysAgoISO(1);
+      if (isoDate === today) return 'Сегодня';
+      if (isoDate === yesterday) return 'Вчера';
+      const [y, m, d] = isoDate.split('-');
+      const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+      return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${y}`;
+    }
+
+    // Генерация уникального ID
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).substring(2, 7);
+    }
+
+    // Загрузка состояния из localStorage
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+          state.goals = Array.isArray(parsed.goals) ? parsed.goals : [];
+          state.aiSettings = {
+            apiKey: parsed.aiSettings?.apiKey || '',
+            apiUrl: parsed.aiSettings?.apiUrl || 'https://api.openai.com/v1/chat/completions',
+            model: parsed.aiSettings?.model || 'gpt-4o-mini'
+          };
+          state.chatHistory = Array.isArray(parsed.chatHistory) ? parsed.chatHistory : [];
+        }
+      } catch (e) {
+        console.error('Ошибка чтения localStorage:', e);
+      }
+    }
+
+    // Сохранение состояния в localStorage
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Ошибка сохранения localStorage:', e);
+        showToast('Не удалось сохранить данные в браузере', 'error');
+      }
+    }
+
+    // Toast-уведомления
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      const styles = {
+        success: 'bg-[#141418] border-emerald-500/40 text-emerald-200',
+        error: 'bg-[#141418] border-rose-500/40 text-rose-200',
+        warning: 'bg-[#141418] border-amber-500/40 text-amber-200',
+        info: 'bg-[#141418] border-violet-500/40 text-violet-200'
+      };
+      const icons = { success: '✅', error: '❌', warning: '⚠️', info: '✨' };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-0 opacity-100 ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span class="text-base shrink-0">${icons[type] || '✨'}</span><span>${escapeHtml(message)}</span>`;
+      
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 2. РАСЧЁТ ФИНАНСОВЫХ ПОКАЗАТЕЛЕЙ
+    // =========================================================================
+    function calculateFinances() {
+      let totalIncome = 0;
+      let totalExpense = 0;
+      let totalGoalDeposits = 0;
+      let totalGoalWithdrawals = 0;
+
+      for (const tx of state.transactions) {
+        const amt = Number(tx.amount) || 0;
+        if (tx.type === 'income') {
+          totalIncome += amt;
+        } else if (tx.type === 'expense') {
+          totalExpense += amt;
+        } else if (tx.type === 'goal_deposit') {
+          totalGoalDeposits += amt;
+        } else if (tx.type === 'goal_withdraw') {
+          totalGoalWithdrawals += amt;
+        }
+      }
+
+      // Свободный бюджет: Доходы − Траты − Переводы в цели + Возвраты из целей
+      const freeBalance = totalIncome - totalExpense - totalGoalDeposits + totalGoalWithdrawals;
+      const totalSavedInGoals = state.goals.reduce((acc, g) => acc + (Number(g.saved) || 0), 0);
+
+      return {
+        totalIncome,
+        totalExpense,
+        totalGoalDeposits,
+        totalGoalWithdrawals,
+        freeBalance,
+        totalSavedInGoals
+      };
+    }
+
+    // =========================================================================
+    // 3. НАВИГАЦИЯ ПО ВКЛАДКАМ
+    // =========================================================================
+    function switchTab(tabName) {
+      currentTab = tabName;
+
+      // Скрываем все секции
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
+      const activeSection = document.getElementById(`tab-${tabName}`);
+      if (activeSection) {
+        activeSection.classList.remove('hidden');
+      }
+
+      // Обновляем стиль десктопных кнопок
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('bg-white/10', 'text-white', 'shadow-sm');
+          btn.classList.remove('text-zinc-400', 'hover:text-white');
+        } else {
+          btn.classList.remove('bg-white/10', 'text-white', 'shadow-sm');
+          btn.classList.add('text-zinc-400', 'hover:text-white');
+        }
+      });
+
+      // Обновляем стиль мобильных кнопок
+      document.querySelectorAll('.mob-nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('bg-white/10', 'text-emerald-400');
+          btn.classList.remove('text-zinc-400');
+        } else {
+          btn.classList.remove('bg-white/10', 'text-emerald-400');
+          btn.classList.add('text-zinc-400');
+        }
+      });
+
+      if (tabName === 'analytics') {
+        renderAnalytics();
+      } else if (tabName === 'goals') {
+        renderGoals();
+      } else if (tabName === 'ai') {
+        updateAiModeBadge();
+      }
+    }
+
+    // =========================================================================
+    // 4. ВКЛАДКА 1: ДОХОДЫ, ТРАТЫ, ИИ-АВТООЦЕНКА И ЛЕНТА ОПЕРАЦИЙ
+    // =========================================================================
+    function handleIncomeSourceChange(val) {
+      const wrap = document.getElementById('income-custom-source-wrap');
+      if (val === 'custom') {
+        wrap.classList.remove('hidden');
+        document.getElementById('income-custom-source').focus();
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }
+
+    function setExpenseQuality(quality) {
+      currentExpenseQuality = quality;
+      const btnUseful = document.getElementById('btn-type-useful');
+      const btnImpulsive = document.getElementById('btn-type-impulsive');
+
+      if (quality === 'useful') {
+        btnUseful.className = 'py-2.5 px-3 rounded-2xl border text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-emerald-500/15 border-emerald-500 text-emerald-300';
+        btnImpulsive.className = 'py-2.5 px-3 rounded-2xl border text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-[#0A0A0C] border-white/10 text-zinc-400 hover:text-zinc-200';
+      } else {
+        btnImpulsive.className = 'py-2.5 px-3 rounded-2xl border text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-rose-500/15 border-rose-500 text-rose-300';
+        btnUseful.className = 'py-2.5 px-3 rounded-2xl border text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-[#0A0A0C] border-white/10 text-zinc-400 hover:text-zinc-200';
+      }
+    }
+
+    // Умный локальный классификатор оправданности покупки
+    function classifyExpenseSmart(title, amount, category) {
+      const text = (title || '').toLowerCase().trim();
+      const price = Number(amount) || 0;
+      const { freeBalance } = calculateFinances();
+
+      const impulsiveKeywords = [
+        'кофе', 'капучино', 'латте', 'раф', 'фастфуд', 'бургер', 'пицца', 'суши', 'ролл', 'доставка',
+        'wolt', 'glovo', 'яндекс еда', 'шоколад', 'чипсы', 'энергетик', 'кола', 'кальян', 'вейп',
+        'бар', 'клуб', 'кино', 'игр', 'донат', 'скин', 'wildberries', 'ozon', 'kaspi магазин',
+        'чехол', 'браслет', 'украшен', 'часы', 'очки', 'парфюм', 'духи', 'косметик', 'брелок',
+        'футболк', 'худи', 'кроссовк', 'сумк', 'спонтан', 'вкусняш', 'десерт', 'торт'
+      ];
+
+      const usefulKeywords = [
+        'продукт', 'magnum', 'small', 'анвар', 'хлеб', 'молок', 'мясо', 'овощ', 'фрукт',
+        'аптек', 'лекарств', 'врач', 'стоматолог', 'анализ', 'витамин',
+        'бензин', 'азс', 'автобус', 'онай', 'onay', 'метро', 'такси на работу',
+        'связь', 'интернет', 'билайн', 'activ', 'tele2', 'altel', 'коммунал', 'аренд', 'квартплат',
+        'учеб', 'курс', 'книг', 'ремонт'
+      ];
+
+      let score = 0; // > 0 полезная, < 0 импульсивная
+      let reasons = [];
+
+      if (usefulKeywords.some(k => text.includes(k))) {
+        score += 3;
+        reasons.push('похоже на базовую или жизненно важную потребность');
+      }
+      if (impulsiveKeywords.some(k => text.includes(k))) {
+        score -= 3;
+        reasons.push('похоже на эмоциональную или необязательную покупку');
+      }
+
+      // Влияние категории
+      if (category === 'Здоровье' || category === 'Связь/Подписки') {
+        score += 2;
+      } else if (category === 'Транспорт') {
+        score += 1;
+      } else if (category === 'Аксессуары' || category === 'Развлечения') {
+        score -= 2;
+        if (reasons.length === 0) reasons.push(`категория «${category}» чаще относится к необязательным тратам`);
+      } else if (category === 'Вещи' && price > 25000) {
+        score -= 1;
+        reasons.push('крупная трата на одежду/вещи требует проверки');
+      }
+
+      // Влияние цены относительно свободного остатка
+      if (freeBalance > 0 && price > freeBalance * 0.35 && score <= 0) {
+        score -= 2;
+        reasons.push(`сумма забирает ${Math.round((price / freeBalance) * 100)}% вашего свободного бюджета`);
+      }
+
+      const quality = score >= 0 ? 'useful' : 'impulsive';
+      const explanation = reasons.length > 0
+        ? `ИИ оценил как «${quality === 'useful' ? 'Нужная' : 'Лишняя'}»: ${reasons.join('; ')}.`
+        : `ИИ оценил покупку в категории «${category}» как ${quality === 'useful' ? 'оправданную' : 'необязательную'}.`;
+
+      return { quality, explanation };
+    }
+
+    function triggerAutoEvaluateExpense(silent = false) {
+      const title = document.getElementById('expense-title').value;
+      const amount = document.getElementById('expense-amount').value;
+      const category = document.getElementById('expense-category').value;
+
+      if (!title && !amount) {
+        if (!silent) showToast('Введите название или сумму покупки для ИИ-оценки', 'info');
+        return;
+      }
+
+      const result = classifyExpenseSmart(title, amount, category);
+      setExpenseQuality(result.quality);
+
+      const hintBox = document.getElementById('ai-expense-hint');
+      const hintText = document.getElementById('ai-expense-hint-text');
+      hintText.textContent = result.explanation;
+      hintBox.classList.remove('hidden');
+    }
+
+    // Инициализация форм доходов и трат
+    function initBudgetForms() {
+      document.getElementById('income-date').value = getTodayISO();
+      document.getElementById('expense-date').value = getTodayISO();
+
+      // Авто-оценка при вводе названия или смене категории
+      const autoTrigger = () => {
+        if (document.getElementById('auto-ai-checkbox').checked) {
+          const title = document.getElementById('expense-title').value;
+          if (title.trim().length >= 2) {
+            triggerAutoEvaluateExpense(true);
+          }
+        }
+      };
+      document.getElementById('expense-title').addEventListener('input', autoTrigger);
+      document.getElementById('expense-category').addEventListener('change', autoTrigger);
+      document.getElementById('expense-amount').addEventListener('input', autoTrigger);
+
+      // Отправка формы дохода
+      document.getElementById('income-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amount = parseFloat(document.getElementById('income-amount').value);
+        const selectVal = document.getElementById('income-source-select').value;
+        const customVal = document.getElementById('income-custom-source').value.trim();
+        const source = selectVal === 'custom' ? (customVal || 'Дополнительный доход') : selectVal;
+        const date = document.getElementById('income-date').value || getTodayISO();
+
+        if (!amount || amount <= 0) {
+          showToast('Введите корректную сумму дохода', 'error');
+          return;
+        }
+
+        state.transactions.unshift({
+          id: uid(),
+          type: 'income',
+          title: source,
+          amount: Math.round(amount),
+          date,
+          createdAt: Date.now()
+        });
+
+        saveState();
+        renderAll();
+
+        document.getElementById('income-amount').value = '';
+        document.getElementById('income-custom-source').value = '';
+        showToast(`Доход +${formatKZT(amount)} (${source}) добавлен`, 'success');
+      });
+
+      // Отправка формы траты
+      document.getElementById('expense-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amount = parseFloat(document.getElementById('expense-amount').value);
+        const title = document.getElementById('expense-title').value.trim();
+        const category = document.getElementById('expense-category').value;
+        const date = document.getElementById('expense-date').value || getTodayISO();
+
+        if (!amount || amount <= 0 || !title) {
+          showToast('Заполните сумму и название покупки', 'error');
+          return;
+        }
+
+        state.transactions.unshift({
+          id: uid(),
+          type: 'expense',
+          title,
+          amount: Math.round(amount),
+          category,
+          quality: currentExpenseQuality,
+          date,
+          createdAt: Date.now()
+        });
+
+        saveState();
+        renderAll();
+
+        document.getElementById('expense-amount').value = '';
+        document.getElementById('expense-title').value = '';
+        document.getElementById('ai-expense-hint').classList.add('hidden');
+        showToast(`Трата −${formatKZT(amount)} записана`, currentExpenseQuality === 'useful' ? 'success' : 'warning');
+      });
+    }
+
+    // Рендер верхнего баланса
+    function renderBalanceHeader() {
+      const fin = calculateFinances();
+      const balEl = document.getElementById('hero-free-balance');
+      balEl.textContent = formatKZT(fin.freeBalance);
+      
+      if (fin.freeBalance < 0) {
+        balEl.classList.remove('text-white');
+        balEl.classList.add('text-rose-400');
+      } else {
+        balEl.classList.remove('text-rose-400');
+        balEl.classList.add('text-white');
+      }
+
+      document.getElementById('hero-total-income').textContent = formatKZT(fin.totalIncome);
+      document.getElementById('hero-total-expense').textContent = formatKZT(fin.totalExpense);
+      document.getElementById('hero-total-goals').textContent = formatKZT(fin.totalSavedInGoals);
+    }
+
+    // Рендер ленты операций
+    function renderTransactions() {
+      const listEl = document.getElementById('transactions-list');
+      const search = (document.getElementById('tx-search').value || '').toLowerCase().trim();
+      const filter = document.getElementById('tx-filter').value;
+
+      // Сортируем по дате (свежие сверху)
+      const sorted = [...state.transactions].sort((a, b) => {
+        if (b.date !== a.date) return b.date.localeCompare(a.date);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      const filtered = sorted.filter(tx => {
+        if (search && !tx.title.toLowerCase().includes(search) && !(tx.category || '').toLowerCase().includes(search)) {
+          return false;
+        }
+        if (filter === 'income') return tx.type === 'income';
+        if (filter === 'useful') return tx.type === 'expense' && tx.quality === 'useful';
+        if (filter === 'impulsive') return tx.type === 'expense' && tx.quality === 'impulsive';
+        if (filter === 'goal') return tx.type === 'goal_deposit' || tx.type === 'goal_withdraw';
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-10 px-4 rounded-2xl bg-black/25 border border-white/5">
+            <div class="text-3xl mb-2">🧾</div>
+            <p class="text-sm text-zinc-400">Операций по выбранному фильтру пока нет</p>
+            <p class="text-xs text-zinc-500 mt-1">Добавьте доход, трату или нажмите «Тест-данные» вверху</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(tx => {
+        let icon = '💰';
+        let badgeHtml = '';
+        let amountClass = 'text-emerald-400';
+        let sign = '+';
+        let borderAccent = 'border-white/10 hover:border-white/20';
+
+        if (tx.type === 'income') {
+          icon = '💵';
+          badgeHtml = `<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">Доход</span>`;
+          amountClass = 'text-emerald-400';
+          sign = '+';
+        } else if (tx.type === 'expense') {
+          const catInfo = CATEGORIES[tx.category] || { icon: '📦' };
+          icon = catInfo.icon;
+          if (tx.quality === 'impulsive') {
+            badgeHtml = `<span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">🔴 Лишняя трата</span>`;
+            amountClass = 'text-rose-400';
+            borderAccent = 'border-rose-500/20 hover:border-rose-500/40';
+          } else {
+            badgeHtml = `<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">🟢 Полезная трата</span>`;
+            amountClass = 'text-emerald-300';
+          }
+          sign = '−';
+        } else if (tx.type === 'goal_deposit') {
+          icon = '🎯';
+          badgeHtml = `<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">В копилку</span>`;
+          amountClass = 'text-amber-400';
+          sign = '−';
+        } else if (tx.type === 'goal_withdraw') {
+          icon = '🔓';
+          badgeHtml = `<span class="text-[11px] px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">Из копилки</span>`;
+          amountClass = 'text-violet-300';
+          sign = '+';
+        }
+
+        const isSystemGoalTx = tx.type === 'goal_deposit' || tx.type === 'goal_withdraw';
+
+        return `
+          <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#0D0D11] border ${borderAccent} transition group">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-lg shrink-0">
+                ${icon}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-medium text-sm text-white truncate">${escapeHtml(tx.title)}</span>
+                  ${badgeHtml}
+                </div>
+                <div class="flex items-center gap-2 text-xs text-zinc-400 mt-0.5">
+                  <span>${formatDateRu(tx.date)}</span>
+                  ${tx.category ? `<span>•</span><span>${escapeHtml(tx.category)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="font-mono font-bold text-sm sm:text-base ${amountClass}">
+                ${sign}${formatKZT(tx.amount)}
+              </span>
+
+              <div class="flex items-center gap-1">
+                ${!isSystemGoalTx ? `
+                  <button onclick="openEditTxModal('${tx.id}')" title="Редактировать" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                    </svg>
+                  </button>
+                ` : ''}
+                <button onclick="deleteTransaction('${tx.id}')" title="Удалить запись" class="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function deleteTransaction(id) {
+      const idx = state.transactions.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const removed = state.transactions[idx];
+      state.transactions.splice(idx, 1);
+      saveState();
+      renderAll();
+      showToast(`Запись «${removed.title}» удалена`, 'info');
+    }
+
+    // Редактирование операции
+    function openEditTxModal(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+
+      document.getElementById('edit-tx-id').value = tx.id;
+      document.getElementById('edit-tx-title').value = tx.title;
+      document.getElementById('edit-tx-amount').value = tx.amount;
+      document.getElementById('edit-tx-date').value = tx.date;
+
+      const expFields = document.getElementById('edit-tx-expense-fields');
+      if (tx.type === 'expense') {
+        expFields.classList.remove('hidden');
+        document.getElementById('edit-tx-category').value = tx.category || 'Другое';
+        document.getElementById('edit-tx-quality').value = tx.quality || 'useful';
+      } else {
+        expFields.classList.add('hidden');
+      }
+
+      document.getElementById('edit-tx-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('edit-tx-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit-tx-id').value;
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+
+      tx.title = document.getElementById('edit-tx-title').value.trim();
+      tx.amount = Math.round(parseFloat(document.getElementById('edit-tx-amount').value) || 0);
+      tx.date = document.getElementById('edit-tx-date').value;
+
+      if (tx.type === 'expense') {
+        tx.category = document.getElementById('edit-tx-category').value;
+        tx.quality = document.getElementById('edit-tx-quality').value;
+      }
+
+      saveState();
+      closeModal('edit-tx-modal');
+      renderAll();
+      showToast('Операция обновлена', 'success');
+    });
+
+    // =========================================================================
+    // 5. ВКЛАДКА 2: ЦЕЛИ (КОПИЛКА) С ИЗОЛИРОВАННЫМ БАЛАНСОМ
+    // =========================================================================
+    function initGoalsForm() {
+      document.getElementById('goal-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('goal-title').value.trim();
+        const target = Math.round(parseFloat(document.getElementById('goal-target').value) || 0);
+        const deadline = document.getElementById('goal-deadline').value || '';
+
+        if (!title || target <= 0) {
+          showToast('Укажите название и целевую сумму', 'error');
+          return;
+        }
+
+        state.goals.push({
+          id: uid(),
+          title,
+          target,
+          saved: 0,
+          deadline,
+          createdAt: Date.now()
+        });
+
+        saveState();
+        renderAll();
+
+        document.getElementById('goal-title').value = '';
+        document.getElementById('goal-target').value = '';
+        document.getElementById('goal-deadline').value = '';
+        showToast(`Цель «${title}» создана!`, 'success');
+      });
+
+      document.getElementById('goal-transfer-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const goalId = document.getElementById('transfer-goal-id').value;
+        const mode = document.getElementById('transfer-mode').value; // 'deposit' | 'withdraw'
+        const amount = Math.round(parseFloat(document.getElementById('transfer-amount').value) || 0);
+
+        const goal = state.goals.find(g => g.id === goalId);
+        if (!goal || amount <= 0) return;
+
+        const { freeBalance } = calculateFinances();
+
+        if (mode === 'deposit') {
+          if (amount > freeBalance) {
+            showToast(`Недостаточно свободного бюджета (доступно ${formatKZT(freeBalance)})`, 'error');
+            return;
+          }
+          goal.saved = (Number(goal.saved) || 0) + amount;
+          state.transactions.unshift({
+            id: uid(),
+            type: 'goal_deposit',
+            goalId: goal.id,
+            title: `Перевод в цель: ${goal.title}`,
+            amount,
+            date: getTodayISO(),
+            createdAt: Date.now()
+          });
+          showToast(`Переведено ${formatKZT(amount)} в цель «${goal.title}»`, 'success');
+        } else {
+          if (amount > goal.saved) {
+            showToast(`В этой копилке только ${formatKZT(goal.saved)}`, 'error');
+            return;
+          }
+          goal.saved = Math.max(0, (Number(goal.saved) || 0) - amount);
+          state.transactions.unshift({
+            id: uid(),
+            type: 'goal_withdraw',
+            goalId: goal.id,
+            title: `Возврат из цели: ${goal.title}`,
+            amount,
+            date: getTodayISO(),
+            createdAt: Date.now()
+          });
+          showToast(`Возвращено ${formatKZT(amount)} в свободный бюджет`, 'info');
+        }
+
+        saveState();
+        closeModal('goal-transfer-modal');
+        renderAll();
+      });
+    }
+
+    function openGoalTransferModal(goalId, mode) {
+      const goal = state.goals.find(g => g.id === goalId);
+      if (!goal) return;
+
+      const { freeBalance } = calculateFinances();
+      document.getElementById('transfer-goal-id').value = goal.id;
+      document.getElementById('transfer-mode').value = mode;
+      document.getElementById('transfer-amount').value = '';
+
+      const titleEl = document.getElementById('transfer-modal-title');
+      const descEl = document.getElementById('transfer-modal-desc');
+      const submitBtn = document.getElementById('transfer-submit-btn');
+
+      if (mode === 'deposit') {
+        const remaining = Math.max(0, goal.target - goal.saved);
+        titleEl.textContent = `Пополнить: ${goal.title}`;
+        descEl.innerHTML = `Свободный бюджет: <b class="text-emerald-400 font-mono">${formatKZT(freeBalance)}</b>. Осталось до цели: <b class="text-amber-400 font-mono">${formatKZT(remaining)}</b>. Сумма автоматически вычтется из бюджета.`;
+        submitBtn.className = 'flex-1 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-sm';
+        submitBtn.textContent = 'Отложить в цель';
+      } else {
+        titleEl.textContent = `Вернуть из цели: ${goal.title}`;
+        descEl.innerHTML = `Сейчас в копилке: <b class="text-amber-400 font-mono">${formatKZT(goal.saved)}</b>. Сумма вернётся в ваш свободный бюджет.`;
+        submitBtn.className = 'flex-1 py-3 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm';
+        submitBtn.textContent = 'Вернуть в бюджет';
+      }
+
+      document.getElementById('goal-transfer-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('transfer-amount').focus(), 50);
+    }
+
+    function setQuickTransferAmount(val) {
+      document.getElementById('transfer-amount').value = val;
+    }
+
+    function deleteGoal(goalId) {
+      const idx = state.goals.findIndex(g => g.id === goalId);
+      if (idx === -1) return;
+      const goal = state.goals[idx];
+
+      // Если в цели были деньги, возвращаем их системной операцией в бюджет, чтобы баланс сходился честно
+      if (goal.saved > 0) {
+        state.transactions.unshift({
+          id: uid(),
+          type: 'goal_withdraw',
+          title: `Возврат при удалении цели: ${goal.title}`,
+          amount: goal.saved,
+          date: getTodayISO(),
+          createdAt: Date.now()
+        });
+        showToast(`Цель удалена, ${formatKZT(goal.saved)} возвращено в бюджет`, 'info');
+      } else {
+        showToast(`Цель «${goal.title}» удалена`, 'info');
+      }
+
+      state.goals.splice(idx, 1);
+      saveState();
+      renderAll();
+    }
+
+    function renderGoals() {
+      const { freeBalance, totalSavedInGoals } = calculateFinances();
+      const totalTarget = state.goals.reduce((acc, g) => acc + (Number(g.target) || 0), 0);
+      const overallPct = totalTarget > 0 ? Math.min(100, Math.round((totalSavedInGoals / totalTarget) * 100)) : 0;
+
+      document.getElementById('goals-total-saved').textContent = formatKZT(totalSavedInGoals);
+      document.getElementById('goals-free-budget-ref').textContent = formatKZT(freeBalance);
+      document.getElementById('goals-total-target').textContent = formatKZT(totalTarget);
+      document.getElementById('goals-overall-bar').style.width = `${overallPct}%`;
+      document.getElementById('goals-overall-percent').textContent = `${overallPct}% от общей суммы целей`;
+
+      const grid = document.getElementById('goals-grid');
+      if (state.goals.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-12 px-4 glass-card rounded-3xl">
+            <div class="text-4xl mb-3">🎯</div>
+            <h3 class="text-base font-semibold text-white">У вас пока нет финансовых целей</h3>
+            <p class="text-xs text-zinc-400 mt-1 max-w-md mx-auto">Создайте первую копилку выше (например: «Билеты на концерт — 132 000 ₸») и откладывайте туда деньги отдельно от основного бюджета.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = state.goals.map(goal => {
+        const pct = goal.target > 0 ? Math.min(100, Math.round((goal.saved / goal.target) * 100)) : 0;
+        const left = Math.max(0, goal.target - goal.saved);
+        const isDone = goal.saved >= goal.target;
+
+        return `
+          <div class="glass-card rounded-3xl p-5 flex flex-col justify-between border ${isDone ? 'border-emerald-500/40' : 'border-white/10'}">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-base text-white">${escapeHtml(goal.title)}</h3>
+                    ${isDone ? '<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Собрано!</span>' : ''}
+                  </div>
+                  ${goal.deadline ? `<p class="text-[11px] text-zinc-400 mt-0.5">Срок: ${formatDateRu(goal.deadline)}</p>` : ''}
+                </div>
+                <button onclick="deleteGoal('${goal.id}')" title="Удалить цель" class="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+
+              <div class="flex items-baseline justify-between mb-1.5">
+                <span class="font-mono text-xl font-bold ${isDone ? 'text-emerald-400' : 'text-amber-400'}">${formatKZT(goal.saved)}</span>
+                <span class="font-mono text-xs text-zinc-400">из ${formatKZT(goal.target)}</span>
+              </div>
+
+              <!-- Прогресс-бар -->
+              <div class="w-full h-3 bg-white/10 rounded-full overflow-hidden mb-2">
+                <div class="h-full transition-all duration-500 ${isDone ? 'bg-emerald-500' : 'bg-gradient-to-r from-violet-500 to-amber-400'}" style="width: ${pct}%"></div>
+              </div>
+
+              <div class="flex items-center justify-between text-xs text-zinc-400 mb-5">
+                <span class="font-mono font-semibold text-white">${pct}%</span>
+                <span>${isDone ? 'Цель достигнута 🎉' : `Осталось: ${formatKZT(left)}`}</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openGoalTransferModal('${goal.id}', 'deposit')"
+                class="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 font-semibold text-xs transition">
+                + Пополнить цель
+              </button>
+              <button onclick="openGoalTransferModal('${goal.id}', 'withdraw')" ${goal.saved <= 0 ? 'disabled' : ''}
+                class="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none border border-white/10 text-zinc-300 font-medium text-xs transition">
+                ↩ В бюджет
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. ВКЛАДКА 3: АНАЛИТИКА, ГРАФИКИ И ТЕКСТОВЫЙ АВТО-ОТЧЁТ
+    // =========================================================================
+    function initAnalyticsControls() {
+      document.querySelectorAll('.period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentAnalyticsDays = parseInt(btn.dataset.days, 10);
+          updatePeriodButtonsUI();
+          renderAnalytics();
+        });
+      });
+      updatePeriodButtonsUI();
+    }
+
+    function updatePeriodButtonsUI() {
+      document.querySelectorAll('.period-btn').forEach(btn => {
+        const d = parseInt(btn.dataset.days, 10);
+        if (d === currentAnalyticsDays) {
+          btn.classList.add('bg-violet-600', 'text-white', 'shadow-md');
+          btn.classList.remove('text-zinc-400', 'hover:text-white');
+        } else {
+          btn.classList.remove('bg-violet-600', 'text-white', 'shadow-md');
+          btn.classList.add('text-zinc-400', 'hover:text-white');
+        }
+      });
+    }
+
+    function getPeriodData(days) {
+      const cutoffDate = getDaysAgoISO(days - 1);
+      const prevCutoffStart = getDaysAgoISO(days * 2 - 1);
+
+      const currentTxs = state.transactions.filter(t => t.date >= cutoffDate);
+      const prevTxs = state.transactions.filter(t => t.date >= prevCutoffStart && t.date < cutoffDate);
+
+      let income = 0, incomeCount = 0;
+      let expense = 0, expenseCount = 0;
+      let usefulSum = 0, impulsiveSum = 0;
+      let impulsiveItems = [];
+      const byCategory = {};
+
+      for (const tx of currentTxs) {
+        if (tx.type === 'income') {
+          income += tx.amount;
+          incomeCount++;
+        } else if (tx.type === 'expense') {
+          expense += tx.amount;
+          expenseCount++;
+          if (tx.quality === 'impulsive') {
+            impulsiveSum += tx.amount;
+            impulsiveItems.push(tx);
+          } else {
+            usefulSum += tx.amount;
+          }
+          const cat = tx.category || 'Другое';
+          byCategory[cat] = (byCategory[cat] || 0) + tx.amount;
+        }
+      }
+
+      const prevExpense = prevTxs
+        .filter(t => t.type === 'expense')
+        .reduce((s, t) => s + t.amount, 0);
+
+      return {
+        days,
+        income,
+        incomeCount,
+        expense,
+        expenseCount,
+        net: income - expense,
+        usefulSum,
+        impulsiveSum,
+        impulsiveItems,
+        byCategory,
+        prevExpense
+      };
+    }
+
+    function renderAnalytics() {
+      const data = getPeriodData(currentAnalyticsDays);
+
+      // KPI-карточки
+      document.getElementById('stat-income').textContent = formatKZT(data.income);
+      document.getElementById('stat-income-count').textContent = `${data.incomeCount} поступлений`;
+
+      document.getElementById('stat-expense').textContent = formatKZT(data.expense);
+      document.getElementById('stat-expense-count').textContent = `${data.expenseCount} покупок`;
+
+      const netEl = document.getElementById('stat-net');
+      netEl.textContent = (data.net >= 0 ? '+' : '−') + formatKZT(Math.abs(data.net));
+      netEl.className = `font-mono text-xl sm:text-2xl font-bold ${data.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      const usefulPct = data.expense > 0 ? Math.round((data.usefulSum / data.expense) * 100) : 100;
+      const impulsivePct = data.expense > 0 ? 100 - usefulPct : 0;
+
+      document.getElementById('stat-discipline').textContent = `${usefulPct}%`;
+      document.getElementById('useful-percent').textContent = `${usefulPct}%`;
+      document.getElementById('impulsive-percent').textContent = `${impulsivePct}%`;
+      document.getElementById('useful-sum').textContent = formatKZT(data.usefulSum);
+      document.getElementById('impulsive-sum').textContent = formatKZT(data.impulsiveSum);
+
+      document.getElementById('bar-useful').style.width = `${data.expense > 0 ? usefulPct : 50}%`;
+      document.getElementById('bar-impulsive').style.width = `${data.expense > 0 ? impulsivePct : 50}%`;
+
+      const badge = document.getElementById('quality-badge');
+      if (data.expense === 0) {
+        badge.textContent = 'Нет трат за период';
+      } else if (impulsivePct <= 20) {
+        badge.textContent = '🏆 Отличный контроль бюджета';
+        badge.className = 'text-xs px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 w-fit';
+      } else if (impulsivePct <= 40) {
+        badge.textContent = '⚖️ Умеренный уровень импульсивности';
+        badge.className = 'text-xs px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 w-fit';
+      } else {
+        badge.textContent = '🚨 Высокий риск лишних трат';
+        badge.className = 'text-xs px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 w-fit';
+      }
+
+      renderCategoriesChart(data.byCategory, data.expense);
+      renderAutoTextReport(data, usefulPct, impulsivePct);
+    }
+
+    function renderCategoriesChart(byCategory, totalExpense) {
+      const ctx = document.getElementById('categoriesChart').getContext('2d');
+      const emptyEl = document.getElementById('chart-empty-state');
+      const legendEl = document.getElementById('categories-legend');
+
+      const entries = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
+
+      if (categoriesChartInstance) {
+        categoriesChartInstance.destroy();
+        categoriesChartInstance = null;
+      }
+
+      if (entries.length === 0 || totalExpense <= 0) {
+        emptyEl.classList.remove('hidden');
+        legendEl.innerHTML = '';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+
+      const labels = entries.map(([cat]) => cat);
+      const values = entries.map(([, val]) => val);
+      const colors = entries.map(([cat]) => (CATEGORIES[cat]?.color || '#64748B'));
+
+      categoriesChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: colors,
+            borderColor: '#141418',
+            borderWidth: 3,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0A0A0C',
+              titleColor: '#F4F4F6',
+              bodyColor: '#E4E4E7',
+              borderColor: 'rgba(255,255,255,0.15)',
+              borderWidth: 1,
+              padding: 10,
+              callbacks: {
+                label: (context) => {
+                  const val = context.raw;
+                  const pct = Math.round((val / totalExpense) * 100);
+                  return ` ${formatKZT(val)} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      legendEl.innerHTML = entries.map(([cat, val]) => {
+        const pct = Math.round((val / totalExpense) * 100);
+        const info = CATEGORIES[cat] || { icon: '📦', color: '#64748B' };
+        return `
+          <div class="flex items-center justify-between p-2 rounded-xl bg-black/30 border border-white/5">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${info.color}"></span>
+              <span class="truncate text-zinc-300">${info.icon} ${escapeHtml(cat)}</span>
+            </div>
+            <span class="font-mono text-zinc-200 font-semibold shrink-0 ml-2">${pct}%</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAutoTextReport(data, usefulPct, impulsivePct) {
+      const periodNames = {
+        3: 'последние 3 дня',
+        7: 'последнюю неделю (7 дней)',
+        30: 'последний месяц (30 дней)',
+        90: 'последние 3 месяца (90 дней)'
+      };
+      const periodLabel = periodNames[data.days] || `${data.days} дней`;
+      document.getElementById('report-period-subtitle').textContent = `Анализ за ${periodLabel}`;
+
+      const reportBox = document.getElementById('auto-report-content');
+
+      if (data.expense === 0 && data.income === 0) {
+        reportBox.innerHTML = `
+          <div class="p-4 rounded-2xl bg-black/30 border border-white/10 text-zinc-400">
+            За ${periodLabel} операций не найдено. Добавьте доходы или траты, чтобы ИИ-аналитик сформировал персональный финансовый отчёт.
+          </div>
+        `;
+        return;
+      }
+
+      const sortedCats = Object.entries(data.byCategory).sort((a, b) => b[1] - a[1]);
+      const topCat = sortedCats[0];
+      const topCatPct = topCat && data.expense > 0 ? Math.round((topCat[1] / data.expense) * 100) : 0;
+
+      // Самые крупные лишние покупки
+      const topImpulsive = [...data.impulsiveItems].sort((a, b) => b.amount - a.amount).slice(0, 3);
+      const impulsiveNames = topImpulsive.map(i => `«${escapeHtml(i.title)}» (${formatKZT(i.amount)})`).join(', ');
+
+      // Динамика по сравнению с прошлым периодом
+      let trendText = '';
+      if (data.prevExpense > 0 && data.expense > 0) {
+        const diffPct = Math.round(((data.expense - data.prevExpense) / data.prevExpense) * 100);
+        if (diffPct > 10) {
+          trendText = `📈 Ваши расходы выросли на <b class="text-rose-400">${diffPct}%</b> по сравнению с предыдущим аналогичным периодом (${formatKZT(data.prevExpense)}).`;
+        } else if (diffPct < -10) {
+          trendText = `📉 Отличная динамика! Вы сократили расходы на <b class="text-emerald-400">${Math.abs(diffPct)}%</b> по сравнению с прошлым периодом (${formatKZT(data.prevExpense)}).`;
+        } else {
+          trendText = `⚖️ Уровень трат стабилен и почти не отличается от предыдущего периода (${formatKZT(data.prevExpense)}).`;
+        }
+      } else {
+        trendText = `📊 Средний расход в день за выбранный период составляет <b class="text-white font-mono">${formatKZT(data.expense / data.days)}</b>.`;
+      }
+
+      reportBox.innerHTML = `
+        <div class="p-3.5 rounded-2xl bg-black/30 border border-white/10">
+          <p>
+            За <b>${periodLabel}</b> вы заработали <b class="text-emerald-400 font-mono">${formatKZT(data.income)}</b> и потратили <b class="text-rose-400 font-mono">${formatKZT(data.expense)}</b>. 
+            Итоговый баланс периода: <b class="${data.net >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-mono">${data.net >= 0 ? '+' : '−'}${formatKZT(Math.abs(data.net))}</b>.
+          </p>
+        </div>
+
+        ${topCat ? `
+          <div class="p-3.5 rounded-2xl bg-black/30 border border-white/10">
+            <p>
+              🏆 <b>Главная статья расходов:</b> категория <b>«${escapeHtml(topCat[0])}»</b> — на неё ушло <b class="text-white font-mono">${formatKZT(topCat[1])}</b> (<b>${topCatPct}%</b> всех трат).
+            </p>
+          </div>
+        ` : ''}
+
+        <div class="p-3.5 rounded-2xl bg-black/30 border border-white/10">
+          <p>
+            ${data.impulsiveSum > 0
+              ? `🔴 <b>Импульсивные и лишние траты:</b> составили <b class="text-rose-400 font-mono">${formatKZT(data.impulsiveSum)}</b> (${impulsivePct}% от расходов). Самые заметные: ${impulsiveNames}.`
+              : `🟢 <b>Идеальная дисциплина:</b> за ${periodLabel} не зафиксировано ни одной лишней или импульсивной покупки!`
+            }
+          </p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-violet-500/10 border border-violet-500/20 text-violet-100">
+          <p>${trendText}</p>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. ВКЛАДКА 4: ИИ-СОВЕТНИК ПО ПОКУПКАМ И УМНЫЙ ЧАТ
+    // =========================================================================
+    function updateAiModeBadge() {
+      const badge = document.getElementById('ai-mode-badge');
+      if (state.aiSettings.apiKey && state.aiSettings.apiKey.trim().length > 5) {
+        badge.textContent = `Внешний API (${state.aiSettings.model || 'LLM'})`;
+        badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/35';
+      } else {
+        badge.textContent = 'Локальный ИИ-аналитик';
+        badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+      }
+    }
+
+    // Сбор полной сводки финансов для ИИ
+    function buildFinancialSnapshot() {
+      const fin = calculateFinances();
+      const d3 = getPeriodData(3);
+      const d7 = getPeriodData(7);
+      const d30 = getPeriodData(30);
+
+      const activeGoals = state.goals
+        .filter(g => g.saved < g.target)
+        .map(g => ({
+          ...g,
+          remaining: g.target - g.saved,
+          pct: Math.round((g.saved / g.target) * 100)
+        }));
+
+      return { fin, d3, d7, d30, activeGoals };
+    }
+
+    // Локальный движок вердикта «Стоит ли покупать?»
+    function evaluatePurchaseLocal(itemName, price, category) {
+      const { fin, d7, d30, activeGoals } = buildFinancialSnapshot();
+      const free = fin.freeBalance;
+      const primaryGoal = activeGoals[0] || null;
+
+      // Категорийная история за 30 дней
+      const catSpent30 = d30.byCategory[category] || 0;
+      const catImpulsiveCount30 = state.transactions.filter(
+        t => t.type === 'expense' && t.category === category && t.quality === 'impulsive' && t.date >= getDaysAgoISO(30)
+      ).length;
+
+      const shareOfFree = free > 0 ? Math.round((price / free) * 100) : 999;
+      const isEssential = category === 'Здоровье' || category === 'Связь/Подписки' || classifyExpenseSmart(itemName, price, category).quality === 'useful';
+
+      let verdict = 'buy'; // 'buy' | 'wait' | 'reject'
+      let title = '';
+      let explanationParts = [];
+      let advice = '';
+
+      if (free <= 0 || price > free) {
+        verdict = 'reject';
+        title = 'Не покупать — не хватает свободного бюджета';
+        explanationParts.push(
+          free <= 0
+            ? `Ваш текущий свободный остаток составляет ${formatKZT(free)}. Покупка «${itemName}» за ${formatKZT(price)} загонит вас в минус или заставит вскрывать копилки.`
+            : `Покупка стоит ${formatKZT(price)}, а ваш свободный остаток всего ${formatKZT(free)} (не хватает ${formatKZT(price - free)}).`
+        );
+      } else if (!isEssential && shareOfFree >= 40) {
+        verdict = 'reject';
+        title = 'Не покупать — сильно ударит по бюджету и целям';
+        explanationParts.push(
+          `Эта покупка заберёт ${shareOfFree}% вашего свободного бюджета (${formatKZT(price)} из ${formatKZT(free)}).`
+        );
+      } else if (!isEssential && (shareOfFree >= 20 || catImpulsiveCount30 >= 2)) {
+        verdict = 'wait';
+        title = 'Подожди 48 часов / Подумай';
+        explanationParts.push(
+          `Покупка заберёт ${shareOfFree}% свободного остатка.`
+        );
+      } else {
+        verdict = 'buy';
+        title = 'Стоит брать — бюджет позволяет';
+        explanationParts.push(
+          `Покупка за ${formatKZT(price)} составит всего ${shareOfFree}% от вашего свободного бюджета (${formatKZT(free)}). После неё останется ${formatKZT(free - price)}.`
+        );
+      }
+
+      // Влияние на ближайшую цель
+      if (primaryGoal) {
+        const avgDailySave = Math.max(1500, Math.round((d30.net > 0 ? d30.net / 30 : 3000)));
+        const delayDays = Math.max(1, Math.round(price / avgDailySave));
+        explanationParts.push(
+          `До вашей цели «${primaryGoal.title}» не хватает ${formatKZT(primaryGoal.remaining)} (собрано ${primaryGoal.pct}%). Эта трата отодвинет её достижение примерно на ${delayDays} дн.`
+        );
+      }
+
+      // Статистика по категории
+      if (catImpulsiveCount30 > 0) {
+        explanationParts.push(
+          `За последние 30 дней у вас уже было ${catImpulsiveCount30} импульсивных трат в категории «${category}» (всего в категории потрачено ${formatKZT(catSpent30)}).`
+        );
+      } else if (catSpent30 > 0) {
+        explanationParts.push(
+          `В категории «${category}» за месяц потрачено ${formatKZT(catSpent30)}.`
+        );
+      }
+
+      // Совет
+      if (verdict === 'reject') {
+        advice = primaryGoal
+          ? `💡 Совет: Отложите хотя бы половину этой суммы (${formatKZT(Math.round(price / 2))}) в цель «${primaryGoal.title}» — вы приблизитесь к мечте вместо спонтанной траты.`
+          : `💡 Совет: Примените правило 72 часов. Если через 3 дня желание не пропадёт и появится новый доход — вернитесь к вопросу.`;
+      } else if (verdict === 'wait') {
+        advice = `💡 Совет: Подождите 24–48 часов. Проверьте, не дублирует ли «${itemName}» то, что у вас уже есть, и сравните цены на маркетплейсах.`;
+      } else {
+        advice = `💡 Совет: Покупка безопасна для бюджета. Если она действительно принесёт пользу — берите спокойно!`;
+      }
+
+      return {
+        verdict,
+        title,
+        shareOfFree: free > 0 ? `${shareOfFree}% бюджета` : 'Превышение бюджета',
+        explanation: explanationParts.join(' '),
+        advice
+      };
+    }
+
+    // Инициализация чекера покупок
+    function initPurchaseChecker() {
+      document.getElementById('purchase-checker-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const itemName = document.getElementById('check-item-name').value.trim();
+        const price = Math.round(parseFloat(document.getElementById('check-item-price').value) || 0);
+        const category = document.getElementById('check-item-category').value;
+
+        if (!itemName || price <= 0) return;
+
+        const btn = document.getElementById('check-submit-btn');
+        btn.disabled = true;
+        btn.textContent = '⏳ ИИ анализирует ваш бюджет...';
+
+        let res = evaluatePurchaseLocal(itemName, price, category);
+
+        // Если подключён внешний API — пробуем получить ответ от LLM
+        if (state.aiSettings.apiKey && state.aiSettings.apiKey.trim().length > 5) {
+          try {
+            const snap = buildFinancialSnapshot();
+            const prompt = `Ты строгий, но дружелюбный финансовый советник в Казахстане (валюта тенге ₸).
+Пользователь хочет купить: "${itemName}" за ${formatKZT(price)} (категория: ${category}).
+Данные пользователя:
+- Свободный бюджет: ${formatKZT(snap.fin.freeBalance)}
+- Накоплено в целях: ${formatKZT(snap.fin.totalSavedInGoals)}
+- Активные цели: ${snap.activeGoals.map(g => `${g.title} (осталось ${formatKZT(g.remaining)})`).join(', ') || 'нет'}
+- Траты за 7 дней: ${formatKZT(snap.d7.expense)} (из них импульсивных: ${formatKZT(snap.d7.impulsiveSum)})
+- Траты за 30 дней: ${formatKZT(snap.d30.expense)} (в категории "${category}": ${formatKZT(snap.d30.byCategory[category] || 0)})
+
+Ответь строго в JSON формате без markdown:
+{"verdict": "buy" | "wait" | "reject", "title": "короткий заголовок", "explanation": "подробный разбор с цифрами в тенге на русском", "advice": "конкретный совет"}`;
+
+            const llmReply = await callExternalLLM(prompt);
+            const cleaned = llmReply.replace(/```json|```/g, '').trim();
+            const parsed = JSON.parse(cleaned);
+            if (parsed.verdict && parsed.title && parsed.explanation) {
+              res = {
+                verdict: parsed.verdict,
+                title: parsed.title,
+                shareOfFree: res.shareOfFree,
+                explanation: parsed.explanation,
+                advice: parsed.advice || res.advice
+              };
+            }
+          } catch (err) {
+            console.warn('Внешний API недоступен, использован локальный движок:', err);
+          }
+        }
+
+        displayCheckerResult(res);
+        btn.disabled = false;
+        btn.textContent = '🔍 Проверить покупку с ИИ';
+      });
+    }
+
+    function displayCheckerResult(res) {
+      const box = document.getElementById('checker-result-box');
+      const badge = document.getElementById('checker-verdict-badge');
+      const impact = document.getElementById('checker-impact-percent');
+      const title = document.getElementById('checker-verdict-title');
+      const expl = document.getElementById('checker-verdict-explanation');
+      const adv = document.getElementById('checker-verdict-advice');
+
+      box.classList.remove('hidden', 'bg-emerald-500/10', 'border-emerald-500/35', 'bg-amber-500/10', 'border-amber-500/35', 'bg-rose-500/10', 'border-rose-500/35');
+
+      if (res.verdict === 'buy') {
+        box.classList.add('bg-emerald-500/10', 'border-emerald-500/35');
+        badge.className = 'text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500 text-zinc-950';
+        badge.textContent = '✅ Стоит брать';
+        impact.className = 'font-mono text-xs font-semibold text-emerald-300';
+      } else if (res.verdict === 'wait') {
+        box.classList.add('bg-amber-500/10', 'border-amber-500/35');
+        badge.className = 'text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-400 text-zinc-950';
+        badge.textContent = '⏳ Подожди / Подумай';
+        impact.className = 'font-mono text-xs font-semibold text-amber-300';
+      } else {
+        box.classList.add('bg-rose-500/10', 'border-rose-500/35');
+        badge.className = 'text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-rose-500 text-white';
+        badge.textContent = '🛑 Не покупать';
+        impact.className = 'font-mono text-xs font-semibold text-rose-300';
+      }
+
+      impact.textContent = res.shareOfFree;
+      title.textContent = res.title;
+      expl.textContent = res.explanation;
+      adv.textContent = res.advice;
+    }
+
+    // Локальный интеллектуальный генератор ответов для чата с ИИ
+    function generateLocalAiChatResponse(userText) {
+      const q = userText.toLowerCase();
+      const { fin, d3, d7, d30, activeGoals } = buildFinancialSnapshot();
+
+      // 1. Вопрос про экономию
+      if (q.includes('сэконом') || q.includes('сократ') || q.includes('уреза') || q.includes('оптимиз')) {
+        const sortedCats = Object.entries(d7.byCategory).sort((a, b) => b[1] - a[1]);
+        const topCat = sortedCats[0];
+        if (d7.impulsiveSum > 0) {
+          const topImp = [...d7.impulsiveItems].sort((a, b) => b.amount - a.amount)[0];
+          return `За последние 7 дней ваши лишние/импульсивные покупки составили **${formatKZT(d7.impulsiveSum)}** (это ${Math.round((d7.impulsiveSum / Math.max(1, d7.expense)) * 100)}% всех трат недели).\n\n1. Главный резерв экономии — отказ от спонтанных трат вроде «${topImp.title}» (${formatKZT(topImp.amount)}).\n2. ${topCat ? `Больше всего за неделю ушло на категорию «${topCat[0]}» (${formatKZT(topCat[1])}).` : ''}\n3. Если сократить импульсивные покупки хотя бы вдвое, вы сможете дополнительно отправлять в копилку **${formatKZT(Math.round(d7.impulsiveSum / 2))}** каждую неделю!`;
+        }
+        return `За последнюю неделю у вас отличный контроль: лишних трат не зафиксировано! ${topCat ? `Основная статья расходов — «${topCat[0]}» (${formatKZT(topCat[1])}).` : ''} Ваш свободный остаток сейчас: **${formatKZT(fin.freeBalance)}**.`;
+      }
+
+      // 2. Вопрос про цели и сколько откладывать в день
+      if (q.includes('цел') || q.includes('откладыва') || q.includes('копилк') || q.includes('концерт') || q.includes('накоп')) {
+        if (activeGoals.length === 0) {
+          return `У вас сейчас нет незакрытых целей! Вы можете создать новую цель во вкладке **«🎯 Цели (Копилка)»** и начать откладывать средства из свободного бюджета (**${formatKZT(fin.freeBalance)}**).`;
+        }
+        const g = activeGoals[0];
+        let daysLeft = 30;
+        if (g.deadline) {
+          const diffMs = new Date(g.deadline) - new Date();
+          daysLeft = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+        }
+        const perDay = Math.ceil(g.remaining / daysLeft);
+        const perWeek = Math.ceil(g.remaining / Math.max(1, Math.ceil(daysLeft / 7)));
+
+        return `Разберём вашу главную цель **«${g.title}»**:\n• Собрано: **${formatKZT(g.saved)}** из **${formatKZT(g.target)}** (${g.pct}%).\n• Осталось накопить: **${formatKZT(g.remaining)}**.\n• Чтобы закрыть её за ${daysLeft} дн., нужно откладывать по **${formatKZT(perDay)} в день** (или **${formatKZT(perWeek)} в неделю**).\n\nКстати, сейчас у вас в свободном бюджете **${formatKZT(fin.freeBalance)}** — вы можете пополнить цель прямо сейчас!`;
+      }
+
+      // 3. Вопрос про траты за 3 дня
+      if (q.includes('3 дн') || q.includes('три дня') || q.includes('последние дни')) {
+        const impPct = d3.expense > 0 ? Math.round((d3.impulsiveSum / d3.expense) * 100) : 0;
+        return `Сводка за **последние 3 дня**:\n• Доходы: **${formatKZT(d3.income)}**\n• Расходы: **${formatKZT(d3.expense)}** (${d3.expenseCount} покупок)\n• Из них полезных: **${formatKZT(d3.usefulSum)}**, лишних: **${formatKZT(d3.impulsiveSum)}** (${impPct}%).\n\n${impPct > 30 ? '⚠️ За последние 3 дня доля импульсивных покупок выше нормы. Постарайтесь сделать ближайшие 2 дня «днями без лишних трат».' : '✅ Отличный темп за 3 дня! Бюджет под контролем.'}`;
+      }
+
+      // 4. Вопрос про импульсивные / лишние покупки
+      if (q.includes('импульс') || q.includes('лишн') || q.includes('плох')) {
+        const impPct30 = d30.expense > 0 ? Math.round((d30.impulsiveSum / d30.expense) * 100) : 0;
+        const top3 = [...d30.impulsiveItems].sort((a, b) => b.amount - a.amount).slice(0, 3);
+        const listStr = top3.length > 0
+          ? top3.map((t, idx) => `${idx + 1}. ${t.title} — ${formatKZT(t.amount)} (${t.category})`).join('\n')
+          : 'Лишних покупок не найдено!';
+
+        return `Анализ импульсивных трат за **30 дней**:\n• Всего лишних покупок на сумму: **${formatKZT(d30.impulsiveSum)}** (${impPct30}% от всех трат месяца).\n• Топ импульсивных трат:\n${listStr}\n\nНорма для здорового бюджета — до 15–20%.`;
+      }
+
+      // 5. Общий обзор бюджета
+      return `Вот актуальная картина по вашим финансам:\n• **Свободный бюджет:** ${formatKZT(fin.freeBalance)}\n• **Накоплено в целях:** ${formatKZT(fin.totalSavedInGoals)}\n• **Траты за 7 дней:** ${formatKZT(d7.expense)} (лишних: ${formatKZT(d7.impulsiveSum)})\n• **Траты за 30 дней:** ${formatKZT(d30.expense)}\n\nСпросите меня подробнее: на чём сэкономить, сколько откладывать до цели или проверьте любую покупку в чекере слева!`;
+    }
+
+    async function callExternalLLM(promptText) {
+      const { apiKey, apiUrl, model } = state.aiSettings;
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey.trim()}`
+        },
+        body: JSON.stringify({
+          model: model || 'gpt-4o-mini',
+          messages: [
+            { role: 'system', content: 'Ты персональный финансовый ИИ-помощник. Отвечай кратко, структурированно, по делу и на русском языке, оперируя реальными цифрами пользователя в тенге (₸).' },
+            { role: 'user', content: promptText }
+          ],
+          temperature: 0.5
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const data = await response.json();
+      return data.choices?.[0]?.message?.content || '';
+    }
+
+    function initAiChat() {
+      if (state.chatHistory.length === 0) {
+        state.chatHistory.push({
+          role: 'assistant',
+          text: 'Привет! Я ваш персональный финансовый ИИ-помощник 👋\nЯ вижу ваш текущий баланс, цели и историю покупок в тенге (₸). Задайте любой вопрос или выберите быструю подсказку ниже!'
+        });
+      }
+
+      document.getElementById('ai-chat-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('ai-chat-input');
+        const text = input.value.trim();
+        if (!text) return;
+
+        input.value = '';
+        await processUserChatMessage(text);
+      });
+
+      renderChatMessages();
+    }
+
+    function sendQuickPrompt(text) {
+      processUserChatMessage(text);
+    }
+
+    async function processUserChatMessage(text) {
+      state.chatHistory.push({ role: 'user', text });
+      renderChatMessages();
+
+      const sendBtn = document.getElementById('ai-chat-send-btn');
+      sendBtn.disabled = true;
+      sendBtn.textContent = '...';
+
+      let reply = '';
+
+      if (state.aiSettings.apiKey && state.aiSettings.apiKey.trim().length > 5) {
+        try {
+          const snap = buildFinancialSnapshot();
+          const contextPrompt = `Финансовая сводка пользователя (валюта ₸):
+- Свободный баланс: ${formatKZT(snap.fin.freeBalance)}
+- Всего доходов: ${formatKZT(snap.fin.totalIncome)}, Всего расходов: ${formatKZT(snap.fin.totalExpense)}
+- Накоплено в целях: ${formatKZT(snap.fin.totalSavedInGoals)}
+- Активные цели: ${snap.activeGoals.map(g => `${g.title} (собрано ${formatKZT(g.saved)} из ${formatKZT(g.target)}, осталось ${formatKZT(g.remaining)})`).join('; ') || 'нет'}
+- За 3 дня потрачено: ${formatKZT(snap.d3.expense)} (лишних: ${formatKZT(snap.d3.impulsiveSum)})
+- За 7 дней потрачено: ${formatKZT(snap.d7.expense)} (лишних: ${formatKZT(snap.d7.impulsiveSum)})
+- За 30 дней потрачено: ${formatKZT(snap.d30.expense)} (лишних: ${formatKZT(snap.d30.impulsiveSum)})
+
+Вопрос пользователя: ${text}`;
+
+          reply = await callExternalLLM(contextPrompt);
+        } catch (err) {
+          console.warn('Ошибка внешнего LLM, переход на локальный ИИ:', err);
+          reply = generateLocalAiChatResponse(text);
+        }
+      } else {
+        // Небольшая естественная задержка для UX
+        await new Promise(r => setTimeout(r, 220));
+        reply = generateLocalAiChatResponse(text);
+      }
+
+      state.chatHistory.push({ role: 'assistant', text: reply });
+      saveState();
+      renderChatMessages();
+
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'Отправить';
+    }
+
+    function renderChatMessages() {
+      const box = document.getElementById('ai-chat-messages');
+      box.innerHTML = state.chatHistory.map(msg => {
+        const formattedText = escapeHtml(msg.text)
+          .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
+          .replace(/\n/g, '<br>');
+
+        if (msg.role === 'user') {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 bg-violet-600 text-white text-xs sm:text-sm leading-relaxed">
+                ${formattedText}
+              </div>
+            </div>
+          `;
+        } else {
+          return `
+            <div class="flex justify-start">
+              <div class="max-w-[90%] rounded-2xl rounded-bl-sm px-4 py-3 bg-[#0D0D11] border border-white/10 text-zinc-200 text-xs sm:text-sm leading-relaxed">
+                ${formattedText}
+              </div>
+            </div>
+          `;
+        }
+      }).join('');
+
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearChatHistory() {
+      state.chatHistory = [{
+        role: 'assistant',
+        text: 'История чата очищена. Чем я могу помочь по вашему бюджету?'
+      }];
+      saveState();
+      renderChatMessages();
+    }
+
+    // =========================================================================
+    // 8. НАСТРОЙКИ ИИ, МОДАЛЬНЫЕ ОКНА И ДЕМО-ДАННЫЕ
+    // =========================================================================
+    function openAiSettingsModal() {
+      document.getElementById('ai-api-key').value = state.aiSettings.apiKey || '';
+      document.getElementById('ai-api-url').value = state.aiSettings.apiUrl || 'https://api.openai.com/v1/chat/completions';
+      document.getElementById('ai-api-model').value = state.aiSettings.model || 'gpt-4o-mini';
+      document.getElementById('ai-settings-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('ai-settings-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.aiSettings.apiKey = document.getElementById('ai-api-key').value.trim();
+      state.aiSettings.apiUrl = document.getElementById('ai-api-url').value.trim() || 'https://api.openai.com/v1/chat/completions';
+      state.aiSettings.model = document.getElementById('ai-api-model').value.trim() || 'gpt-4o-mini';
+      saveState();
+      updateAiModeBadge();
+      closeModal('ai-settings-modal');
+      showToast('Настройки ИИ сохранены', 'success');
+    });
+
+    function resetAiSettings() {
+      state.aiSettings = {
+        apiKey: '',
+        apiUrl: 'https://api.openai.com/v1/chat/completions',
+        model: 'gpt-4o-mini'
+      };
+      document.getElementById('ai-api-key').value = '';
+      saveState();
+      updateAiModeBadge();
+      showToast('Включён встроенный локальный ИИ-движок', 'info');
+    }
+
+    function openClearConfirmModal() {
+      document.getElementById('clear-confirm-modal').classList.remove('hidden');
+    }
+
+    function confirmClearAllData() {
+      state.transactions = [];
+      state.goals = [];
+      state.chatHistory = [{
+        role: 'assistant',
+        text: 'Все данные очищены. Начните вести бюджет с чистого листа или загрузите тестовые данные!'
+      }];
+      saveState();
+      closeModal('clear-confirm-modal');
+      renderAll();
+      renderChatMessages();
+      showToast('Все данные очищены', 'info');
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.add('hidden');
+    }
+
+    // Загрузка реалистичных тестовых данных за 90 дней в тенге (₸)
+    function loadDemoData() {
+      const demoGoals = [
+        {
+          id: 'goal_concert',
+          title: 'Билеты на концерт',
+          target: 132000,
+          saved: 75000,
+          deadline: getDaysAgoISO(-25),
+          createdAt: Date.now() - 86400000 * 20
+        },
+        {
+          id: 'goal_cushion',
+          title: 'Подушка безопасности',
+          target: 500000,
+          saved: 185000,
+          deadline: getDaysAgoISO(-120),
+          createdAt: Date.now() - 86400000 * 60
+        },
+        {
+          id: 'goal_phone',
+          title: 'Новый смартфон',
+          target: 420000,
+          saved: 90000,
+          deadline: getDaysAgoISO(-90),
+          createdAt: Date.now() - 86400000 * 40
+        }
+      ];
+
+      const demoTransactions = [
+        // За последние 3 дня
+        { id: uid(), type: 'expense', title: 'Продукты Magnum', amount: 14800, category: 'Еда', quality: 'useful', date: getTodayISO(), createdAt: Date.now() - 1000 },
+        { id: uid(), type: 'expense', title: 'Кофе раф и круассан', amount: 3400, category: 'Еда', quality: 'impulsive', date: getTodayISO(), createdAt: Date.now() - 2000 },
+        { id: uid(), type: 'expense', title: 'Такси Яндекс Go', amount: 2600, category: 'Транспорт', quality: 'useful', date: getDaysAgoISO(1), createdAt: Date.now() - 86400000 },
+        { id: uid(), type: 'expense', title: 'Новый чехол и ремешок', amount: 12500, category: 'Аксессуары', quality: 'impulsive', date: getDaysAgoISO(2), createdAt: Date.now() - 86400000 * 2 },
+        { id: uid(), type: 'income', title: 'Подработка (дизайн)', amount: 65000, date: getDaysAgoISO(2), createdAt: Date.now() - 86400000 * 2 - 5000 },
+
+        // За неделю (4-7 дней назад)
+        { id: uid(), type: 'goal_deposit', goalId: 'goal_concert', title: 'Перевод в цель: Билеты на концерт', amount: 25000, date: getDaysAgoISO(4), createdAt: Date.now() - 86400000 * 4 },
+        { id: uid(), type: 'expense', title: 'Доставка суши Wolt', amount: 16900, category: 'Еда', quality: 'impulsive', date: getDaysAgoISO(5), createdAt: Date.now() - 86400000 * 5 },
+        { id: uid(), type: 'expense', title: 'Аптека и витамины', amount: 11200, category: 'Здоровье', quality: 'useful', date: getDaysAgoISO(6), createdAt: Date.now() - 86400000 * 6 },
+        { id: uid(), type: 'expense', title: 'Тариф связи и интернет', amount: 6990, category: 'Связь/Подписки', quality: 'useful', date: getDaysAgoISO(6), createdAt: Date.now() - 86400000 * 6 - 1000 },
+
+        // За месяц (8-30 дней назад)
+        { id: uid(), type: 'income', title: 'Зарплата', amount: 460000, date: getDaysAgoISO(10), createdAt: Date.now() - 86400000 * 10 },
+        { id: uid(), type: 'goal_deposit', goalId: 'goal_concert', title: 'Перевод в цель: Билеты на концерт', amount: 50000, date: getDaysAgoISO(10), createdAt: Date.now() - 86400000 * 10 - 1000 },
+        { id: uid(), type: 'goal_deposit', goalId: 'goal_cushion', title: 'Перевод в цель: Подушка безопасности', amount: 65000, date: getDaysAgoISO(11), createdAt: Date.now() - 86400000 * 11 },
+        { id: uid(), type: 'expense', title: 'Худи оверсайз', amount: 34000, category: 'Вещи', quality: 'impulsive', date: getDaysAgoISO(13), createdAt: Date.now() - 86400000 * 13 },
+        { id: uid(), type: 'expense', title: 'Продукты на неделю', amount: 38500, category: 'Еда', quality: 'useful', date: getDaysAgoISO(15), createdAt: Date.now() - 86400000 * 15 },
+        { id: uid(), type: 'expense', title: 'Кино IMAX и попкорн', amount: 14200, category: 'Развлечения', quality: 'impulsive', date: getDaysAgoISO(18), createdAt: Date.now() - 86400000 * 18 },
+        { id: uid(), type: 'expense', title: 'Бензин АИ-95', amount: 22000, category: 'Транспорт', quality: 'useful', date: getDaysAgoISO(22), createdAt: Date.now() - 86400000 * 22 },
+        { id: uid(), type: 'expense', title: 'Кроссовки повседневные', amount: 48000, category: 'Вещи', quality: 'useful', date: getDaysAgoISO(26), createdAt: Date.now() - 86400000 * 26 },
+
+        // За 3 месяца (31-90 дней назад)
+        { id: uid(), type: 'income', title: 'Зарплата', amount: 450000, date: getDaysAgoISO(40), createdAt: Date.now() - 86400000 * 40 },
+        { id: uid(), type: 'goal_deposit', goalId: 'goal_cushion', title: 'Перевод в цель: Подушка безопасности', amount: 120000, date: getDaysAgoISO(40), createdAt: Date.now() - 86400000 * 40 - 1000 },
+        { id: uid(), type: 'goal_deposit', goalId: 'goal_phone', title: 'Перевод в цель: Новый смартфон', amount: 90000, date: getDaysAgoISO(41), createdAt: Date.now() - 86400000 * 41 },
+        { id: uid(), type: 'expense', title: 'Стоматология (осмотр)', amount: 28000, category: 'Здоровье', quality: 'useful', date: getDaysAgoISO(45), createdAt: Date.now() - 86400000 * 45 },
+        { id: uid(), type: 'expense', title: 'Солнцезащитные очки', amount: 29000, category: 'Аксессуары', quality: 'impulsive', date: getDaysAgoISO(52), createdAt: Date.now() - 86400000 * 52 },
+        { id: uid(), type: 'expense', title: 'Продукты и бытовая химия', amount: 64000, category: 'Еда', quality: 'useful', date: getDaysAgoISO(60), createdAt: Date.now() - 86400000 * 60 },
+        { id: uid(), type: 'income', title: 'Продажа старого планшета', amount: 85000, date: getDaysAgoISO(70), createdAt: Date.now() - 86400000 * 70 },
+        { id: uid(), type: 'expense', title: 'Зимняя куртка', amount: 72000, category: 'Вещи', quality: 'useful', date: getDaysAgoISO(75), createdAt: Date.now() - 86400000 * 75 }
+      ];
+
+      state.goals = demoGoals;
+      state.transactions = demoTransactions;
+      saveState();
+      renderAll();
+      showToast('Загружены тестовые данные в тенге (₸) за 90 дней!', 'success');
+    }
+
+    // Полный рендер всех экранов
+    function renderAll() {
+      renderBalanceHeader();
+      renderTransactions();
+      renderGoals();
+      if (currentTab === 'analytics') {
+        renderAnalytics();
+      }
+    }
+
+    // =========================================================================
+    // 9. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ СТРАНИЦЫ
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+
+      // Навешиваем обработчики на кнопки навигации (десктоп и мобильные)
+      document.querySelectorAll('.nav-btn, .mob-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchTab(btn.dataset.tab);
+        });
+      });
+
+      initBudgetForms();
+      initGoalsForm();
+      initAnalyticsControls();
+      initPurchaseChecker();
+      initAiChat();
+
+      // Закрытие модальных окон при клике по тёмному фону
+      ['goal-transfer-modal', 'edit-tx-modal', 'ai-settings-modal', 'clear-confirm-modal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', (e) => {
+          if (e.target.id === id) closeModal(id);
+        });
+      });
+
+      switchTab('budget');
+      renderAll();
+      updateAiModeBadge();
+    });
+  </script>
+</body>
+</html>
